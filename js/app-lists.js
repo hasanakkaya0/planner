@@ -37,7 +37,7 @@
     $("tCount").textContent = searching ? items.length + " sonuç" : items.length ? open + " açık / " + items.length : "";
 
     const od = S.sel === S.TODAY && !searching && S.tFilter === "all" ? GD.overdue(S.tasks, S.TODAY) : [];
-    $("overdueBar").innerHTML = od.length ? '<div class="overdue"><span>' + od.length + " gecikmiş görev</span>" + '<button class="linkbtn" id="moveOverdue">Hepsini bugüne taşı</button></div>' : "";
+    $("overdueBar").innerHTML = od.length ? '<div class="overdue"><span>' + od.length + " gecikmiş görev</span>" + '<button class="linkbtn" id="moveOverdue">Hepsini bugüne taşı</button><button class="linkbtn" id="moveOverdueTom">Yarına</button></div>' : "";
 
     let html = "";
     if (!items.length && (searching || S.tFilter !== "all")) {
@@ -152,12 +152,13 @@
     App.w(S.store.del("tasks", id));
     App.toast("Görev silindi", () => App.w(S.store.set("tasks", id, raw)));
   }
-  function moveOverdue() {
+  /* every overdue task to today, or with tomorrow true to tomorrow (one tap, one undo) */
+  function moveOverdue(tomorrow) {
     if (!App.guard()) return;
-    const od = GD.overdue(S.tasks, S.TODAY);
+    const od = GD.overdue(S.tasks, S.TODAY), to = tomorrow ? GD.addDays(S.TODAY, 1) : S.TODAY;
     const olds = od.map((t) => [t.id, t.date]);
-    od.reduce((p, t) => p.then(() => S.store.update("tasks", t.id, { date: S.TODAY })), Promise.resolve()).catch(App.onErr);
-    App.toast(od.length + " görev bugüne taşındı", () => {
+    od.reduce((p, t) => p.then(() => S.store.update("tasks", t.id, { date: to })), Promise.resolve()).catch(App.onErr);
+    App.toast(od.length + " görev " + (tomorrow ? "yarına" : "bugüne") + " taşındı", () => {
       olds.reduce((p, x) => p.then(() => S.store.update("tasks", x[0], { date: x[1] })), Promise.resolve()).catch(App.onErr);
     });
   }

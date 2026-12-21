@@ -67,7 +67,7 @@
     if ((x = e.target.closest("[data-subs-toggle]"))) return App.toggleSubsOpen(x.dataset.subsToggle);
     if ((x = e.target.closest("[data-edit-task]"))) return App.openTaskModal(x.dataset.editTask);
   };
-  $("overdueBar").onclick = (e) => { if (e.target.closest("#moveOverdue")) App.moveOverdue(); };
+  $("overdueBar").onclick = (e) => { if (e.target.closest("#moveOverdue")) App.moveOverdue(); else if (e.target.closest("#moveOverdueTom")) App.moveOverdue(true); };
   $("upcList").onclick = (e) => { const b = e.target.closest("[data-go]"); if (b) App.go(b.dataset.go); };
 
   $("hAdd").onclick = App.addHabit;

@@ -103,6 +103,18 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   await swipe("Test görevi", 30);
   eq("a short swipe does nothing", w.eval('S.tasks.find(t => t.title === "Test görevi").done'), true);   /* it was already done: unchanged */
   w.eval('S.tasks.filter(t => /kaydır$/.test(t.title)).forEach(t => S.store.del("tasks", t.id))'); await wait(80);
+  /* overdue tasks: one tap moves them all to today or to tomorrow, one undo brings them back */
+  w.eval('App.go(S.TODAY)');
+  w.eval('S.store.set("tasks", "od1", { title: "Gecikmiş 1", cat: "ders", kind: "normal", date: GD.addDays(S.TODAY, -3), done: false, createdAt: 1 })');
+  w.eval('S.store.set("tasks", "od2", { title: "Gecikmiş 2", cat: "ders", kind: "normal", date: GD.addDays(S.TODAY, -1), done: false, createdAt: 2 })'); await wait(100);
+  eq("today shows the overdue bar with both buttons", [$("overdueBar").textContent.includes("2 gecikmiş görev"), !!$("moveOverdue"), !!$("moveOverdueTom")], [true, true, true]);
+  $("moveOverdueTom").click(); await wait(120);
+  eq("'Yarına' moves every overdue task to tomorrow and the bar goes away", [w.eval('S.tasks.filter(t => /^od/.test(t.id)).every(t => t.date === GD.addDays(S.TODAY, 1))'), $("overdueBar").textContent], [true, ""]);
+  d.querySelector("#toast button").click(); await wait(150);
+  eq("undo puts them back on their old days", [w.eval('S.tasks.find(t => t.id === "od1").date') === w.eval("GD.addDays(S.TODAY, -3)"), w.eval('S.tasks.find(t => t.id === "od2").date') === w.eval("GD.addDays(S.TODAY, -1)")], [true, true]);
+  $("moveOverdue").click(); await wait(120);
+  eq("'Hepsini bugüne taşı' moves them to today", w.eval('S.tasks.filter(t => /^od/.test(t.id)).every(t => t.date === S.TODAY)'), true);
+  w.eval('S.store.del("tasks", "od1"); S.store.del("tasks", "od2")'); await wait(80);
 
   /* black theme */
   $("setBtn").click(); await wait(60);
