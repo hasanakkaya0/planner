@@ -93,6 +93,18 @@
     const chip = e.target.closest(".chip");
     if (chip) { chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") === "true" ? "false" : "true"); return; }
   });
+  /* A new version of the app took over (service worker). Reload now, unless that would throw away something being
+     written: an open window, or a focused text field with text in it. Then a "Yenile" button waits in a bar. */
+  function busyTyping() {
+    const a = document.activeElement;
+    return modalOpen() || !!(a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && /^(text|search|)$/.test(a.type))) && a.value.trim());
+  }
+  function newVersion(reload) {
+    if (!busyTyping()) { reload(); return "reloaded"; }
+    $("newVerBtn").onclick = () => reload();
+    $("newVer").hidden = false;
+    return "offered";
+  }
   /* two-step delete: first click asks "Emin misin?", second click runs it */
   function armed(btn, fn) {
     btn.onclick = () => {
@@ -153,6 +165,7 @@
     emptyArt,
     dowChips,
     pickedDows,
-    currentBlocks
+    currentBlocks,
+    newVersion
   });
 })();

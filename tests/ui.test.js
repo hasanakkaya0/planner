@@ -115,6 +115,19 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   $("moveOverdue").click(); await wait(120);
   eq("'Hepsini bugüne taşı' moves them to today", w.eval('S.tasks.filter(t => /^od/.test(t.id)).every(t => t.date === S.TODAY)'), true);
   w.eval('S.store.del("tasks", "od1"); S.store.del("tasks", "od2")'); await wait(80);
+  /* a new version took over: reload at once, unless something is being written (then a "Yenile" button waits) */
+  w.eval("window.__reloads = 0; window.__fakeReload = () => { window.__reloads++; }");
+  const newVer = () => w.eval("App.newVersion(window.__fakeReload)");
+  d.activeElement && d.activeElement.blur && d.activeElement.blur();
+  eq("a new version with nothing open reloads at once", [newVer(), w.__reloads, $("newVer").hidden], ["reloaded", 1, true]);
+  $("gradesBtn").click(); await wait(80);
+  eq("with a window open it offers a button instead", [newVer(), w.__reloads, $("newVer").hidden], ["offered", 1, false]);
+  $("newVerBtn").click();
+  eq("the button reloads", w.__reloads, 2);
+  w.eval("App.closeModal()"); $("newVer").hidden = true;
+  $("tTitle").value = "yarım kalan"; $("tTitle").focus();
+  eq("so does a focused text field with text in it", newVer(), "offered");
+  $("tTitle").value = ""; $("tTitle").blur(); $("newVer").hidden = true;
 
   /* black theme */
   $("setBtn").click(); await wait(60);
