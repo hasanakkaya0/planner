@@ -10,6 +10,13 @@
   /* newest first */
   const NEWS = [
     {
+      id: "2026-12-21", date: "21 Aralık 2026", title: "Tekrar hesabı ve gecikenler",
+      items: [
+        { t: "Hangi dersi tekrar alsam?", d: "Notlar penceresinde bir tablo: bir dersi tekrar alıp seçtiğin notu (ör. BB) alırsan GANO'nun kaç olacağı ve ne kadar artacağı. En çok artıran ders en üstte.", w: "Notlar → “Hangi dersi tekrar alsam?”", open: "grades", b: "Notlara git" },
+        { t: "Gecikenleri yarına at", d: "Gecikmiş görev şeridinde artık “Yarına” düğmesi de var: hepsi tek dokunuşla yarına geçer, tek “Geri al” ile geri döner.", w: "Bugün → Görevler" }
+      ]
+    },
+    {
       id: "2026-11-18", date: "18 Kasım 2026", title: "Derin odak",
       items: [
         { t: "Derin odak ekranı", d: "Odak sayacını tam ekran, sadece süre ve görevle çalıştır: büyük bir halka ve geri sayım, başka hiçbir şey yok. Esc ile küçültürsün, Boşluk ile duraklatırsın. Ekran uyumaz.", w: "Odak → “Derin odak” kutusu, ya da çalışan sayaçta ⤢ / D tuşu", open: "focus", b: "Odağı başlat" }
