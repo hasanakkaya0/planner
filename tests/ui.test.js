@@ -243,6 +243,16 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   eq("saved: one term with four courses and the previous total", [w.eval("S.gradeTerms.length"), w.eval("S.gradeTerms[0].courses.length"), w.eval("S.gradeBase.credits"), w.eval("S.gradeTerms[0].courses[3].old")], [1, 4, 62, "FF"]);
   $("gradesBtn").click(); await wait(80);
   eq("reopening shows what was saved", [d.querySelectorAll("#grBody .gr-row").length, $("grBaseK").value, $("grSum").textContent.includes("2.86")], [4, "62", true]);
+  /* "which course should I retake": closed at first; with BB only PHYS 105 (CB) gains: 204.8 / 71 = 2.88 */
+  eq("the retake table starts closed", d.querySelectorAll("#grRetake table").length, 0);
+  d.querySelector("[data-retake-toggle]").click();
+  const rtRows = () => [...d.querySelectorAll("#grRetake tbody tr")].map((tr) => [...tr.children].map((td) => td.textContent));
+  eq("retaking with BB: only the course below BB, with its new CGPA and gain", rtRows(), [["PHYS 105", "3", "CB", "2.88", "+0.02"]]);
+  setVal($("grRtLetter"), "AA");
+  eq("retaking with AA: every course below AA, largest gain first", rtRows().map((r) => r[0]), ["PHYS 105", "MATH 219", "CENG 100"]);
+  setVal(d.querySelector('#grBody .gr-row[data-c="1"] [data-f="grade"]'), "AA");
+  eq("the table follows a grade change in the list", rtRows().map((r) => r[0]), ["PHYS 105", "CENG 100"]);
+  setVal(d.querySelector('#grBody .gr-row[data-c="1"] [data-f="grade"]'), "BB");
   /* the friend's calculator: separate, never saved */
   d.querySelector('[data-gr-tab="quick"]').click();
   eq("the quick-calculator tab is empty, hides the save button and says it is not saved", [d.querySelectorAll("#grBody .gr-row").length, $("modal").querySelector('footer button[type="submit"]').hidden, $("modal").textContent.includes("Kaydedilmez")], [1, true, true]);

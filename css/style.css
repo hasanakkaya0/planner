@@ -1314,3 +1314,26 @@ body.fit .wd{padding:4px 2px 5px}
 body.fit .nextbar{margin-bottom:10px;padding:6px 12px}
 body.fit #freeHint{padding-block:6px}
 body.fit .foot{padding-block:4px 6px}
+
+/* grades: the window body is a grid item; without this the term-name input pushes it wider than a phone screen */
+#grBody{min-width:0}
+
+/* grades: "which course should I retake" table */
+.gr-retake{margin-bottom:12px;border:1px solid var(--rule);border-radius:10px;padding:8px 12px}
+.gr-rt-head{font-size:calc(13px * var(--fs,1));font-weight:600;color:var(--ink-soft);text-align:left;width:100%;padding:2px 0}
+.gr-rt-head:hover{color:var(--accent)}
+.gr-rt-body{display:grid;gap:10px;margin-top:10px}
+.gr-rt-pick{display:flex;align-items:center;gap:10px;font-size:calc(13px * var(--fs,1));color:var(--ink-soft)}
+.gr-rt-pick select{width:auto}
+.gr-rt{width:100%;border-collapse:collapse;font-size:calc(13px * var(--fs,1));font-variant-numeric:tabular-nums}
+.gr-rt th{text-align:left;font-size:calc(11px * var(--fs,1));font-weight:700;color:var(--ink-faint);padding:4px 6px;border-bottom:1px solid var(--rule)}
+.gr-rt td{padding:6px;border-bottom:1px solid var(--rule)}
+.gr-rt tr:last-child td{border-bottom:0}
+.gr-rt td:first-child{overflow-wrap:anywhere}
+.gr-rt-gain{color:var(--moss);font-weight:700}
+.gr-rt-anon{color:var(--ink-faint);font-style:italic}
+/* narrow phones: the course name gets its own line, credit / grade / old grade share the next one */
+@media (max-width:420px){
+  .gr-row,.gr-row:has(.gr-scn){grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) auto;margin-bottom:12px}
+  .gr-row .gr-name{grid-column:1/-1}
+}

@@ -355,19 +355,34 @@
         var gp = gradePoint(g);
         if (gp == null) { if (!GRADE_OTHER.includes(g)) { open += cr; openCount++; } return; }
         tp += cr * gp; tc += cr;
-        var key = courseKey(c.name), entry = { key: key, cr: cr, gp: gp, out: false };
+        var key = courseKey(c.name), entry = { key: key, cr: cr, gp: gp, out: false, live: true, name: c.name || "", grade: g };
         if (gradePoint(c.old) != null) {
           var prev = null;
           if (key) for (var i = counted.length - 1; i >= 0; i--) { if (!counted[i].out && counted[i].key === key) { prev = counted[i]; break; } }
-          if (prev) { prev.out = true; points += cr * gp - prev.cr * prev.gp; credits += cr - prev.cr; }   /* replaces the listed attempt */
+          if (prev) { prev.out = true; prev.live = false; points += cr * gp - prev.cr * prev.gp; credits += cr - prev.cr; }   /* replaces the listed attempt */
           else { points += cr * (gp - gradePoint(c.old)); entry.out = true; }                               /* replaces one inside base */
         } else { points += cr * gp; credits += cr; }
         counted.push(entry);
       });
       return { gpa: tc ? tp / tc : null, credits: tc };
     });
-    return { terms: terms, cgpa: credits ? points / credits : null, credits: credits, points: points, open: open, openCount: openCount };
+    var live = counted.filter(function (e) { return e.live; }).map(function (e) { return { name: e.name, credit: e.cr, grade: e.grade, gp: e.gp }; });
+    return { terms: terms, cgpa: credits ? points / credits : null, credits: credits, points: points, open: open, openCount: openCount, live: live };
   }
+  /* "Which course should I retake?": for every listed course that counts in the CGPA now (not one already replaced by a
+     later attempt) and whose grade is below `letter`, the CGPA after retaking it and getting `letter`. The new grade
+     replaces the old one and no credit is added, so the gain is credit x (new - old) / total credits.
+     Largest gain first (same gain: the lower grade first). Courses in the "previous total" are not known one by one.
+     → [{name, credit, grade, cgpa, gain}] */
+  function retakeGains(stats, letter) {
+    var np = gradePoint(letter);
+    if (np == null || !stats || !(stats.credits > 0)) return [];
+    return (stats.live || []).filter(function (c) { return c.gp < np; }).map(function (c) {
+      var gain = c.credit * (np - c.gp) / stats.credits;
+      return { name: c.name, credit: c.credit, grade: c.grade, cgpa: stats.cgpa + gain, gain: gain };
+    }).sort(function (a, b) { return (Math.abs(b.gain - a.gain) > 1e-9 ? b.gain - a.gain : 0) || gradePointOrZero(a.grade) - gradePointOrZero(b.grade); });
+  }
+  function gradePointOrZero(g) { var p = gradePoint(g); return p == null ? 0 : p; }
   /* What average the courses still without a grade must reach to end on the target CGPA.
      {needed, state: "reached" | "possible" | "impossible" | "none"}  (none: nothing left to grade) */
   function neededAverage(stats, target) {
@@ -739,7 +754,7 @@
     daySummary: daySummary,
     toMin: toMin, fmtMin: fmtMin, durText: durText, blockError: blockError,
     recurringOn: recurringOn, blocksForDay: blocksForDay, lanes: lanes, freeSlots: freeSlots, bestFreeSlot: bestFreeSlot, plannedMinutes: plannedMinutes,
-    visibleTasks: visibleTasks, fitsScreen: fitsScreen, fitHourHeight: fitHourHeight, gpaStats: gpaStats, neededAverage: neededAverage, honorOf: honorOf, letterFor: letterFor, round2: round2, gradePoint: gradePoint, GRADE_LETTERS: GRADE_LETTERS, GRADE_OTHER: GRADE_OTHER, greeting: greeting, dayProgress: dayProgress, catIcon: catIcon, nextUp: nextUp, dueReminders: dueReminders, activeSeries: activeSeries, oldDoneTasks: oldDoneTasks, statsRange: statsRange, subProgress: subProgress, expandRecurringTasks: expandRecurringTasks, parseVirtualId: parseVirtualId, statusFilter: statusFilter, searchTasks: searchTasks, overdue: overdue, upcoming: upcoming, openCountByDay: openCountByDay, untilText: untilText,
+    visibleTasks: visibleTasks, fitsScreen: fitsScreen, fitHourHeight: fitHourHeight, gpaStats: gpaStats, retakeGains: retakeGains, neededAverage: neededAverage, honorOf: honorOf, letterFor: letterFor, round2: round2, gradePoint: gradePoint, GRADE_LETTERS: GRADE_LETTERS, GRADE_OTHER: GRADE_OTHER, greeting: greeting, dayProgress: dayProgress, catIcon: catIcon, nextUp: nextUp, dueReminders: dueReminders, activeSeries: activeSeries, oldDoneTasks: oldDoneTasks, statsRange: statsRange, subProgress: subProgress, expandRecurringTasks: expandRecurringTasks, parseVirtualId: parseVirtualId, statusFilter: statusFilter, searchTasks: searchTasks, overdue: overdue, upcoming: upcoming, openCountByDay: openCountByDay, untilText: untilText,
     doneOn: doneOn, streak: streak, weekCount: weekCount, weekStreak: weekStreak, habitProgress: habitProgress,
     normalizeBackup: normalizeBackup,
     COLORS: COLORS, ACCENTS: ACCENTS, UPC_DAYS: UPC_DAYS, DEFAULT_SETTINGS: DEFAULT_SETTINGS,
