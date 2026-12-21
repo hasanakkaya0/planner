@@ -128,6 +128,20 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   $("tTitle").value = "yarım kalan"; $("tTitle").focus();
   eq("so does a focused text field with text in it", newVer(), "offered");
   $("tTitle").value = ""; $("tTitle").blur(); $("newVer").hidden = true;
+  /* a day is written as a change, not as a whole document (two devices editing the same day keep both changes) */
+  const dayBefore = await w.eval('S.store.getDoc("days", S.TODAY)');
+  w.eval('S.store.set("days", S.TODAY, { date: S.TODAY, blocks: [], note: "fark notu", skip: [] })'); await wait(60);
+  w.eval("window.__patches = []; const _p = S.store.patchDoc; S.store.patchDoc = function (c, id, p) { window.__patches.push(JSON.parse(JSON.stringify(p))); return _p.apply(this, arguments); }");
+  await w.eval('App.mutateDay(S.TODAY, (d) => { d.blocks.push({ id: "pt1", s: 1380, e: 1410, t: "Fark testi", c: "ders" }); })'); await wait(60);
+  const pt = w.eval("window.__patches");
+  eq("adding a block writes only that block, not the note or the other blocks", [pt.length, Object.keys(pt[0]).sort(), pt[0].arrays.blocks.add.map((b) => b.id), pt[0].arrays.blocks.remove.length], [1, ["arrays", "date"], ["pt1"], 0]);
+  await w.eval('App.mutateDay(S.TODAY, (d) => { d.blocks = d.blocks.filter((b) => b.id !== "pt1"); })'); await wait(60);
+  eq("removing it writes a removal of exactly that block", w.eval("window.__patches[1].arrays.blocks.remove.map((b) => b.id)"), ["pt1"]);
+  eq("the stored day no longer has it", await w.eval('S.store.getDoc("days", S.TODAY).then((d) => (d.blocks || []).some((b) => b.id === "pt1"))'), false);
+  await w.eval('App.mutateDay(S.TODAY, () => {})'); await wait(30);
+  eq("a save with no change writes nothing", w.eval("window.__patches.length"), 2);
+  w.eval("window.__dayBefore = " + JSON.stringify(dayBefore) + '; if (window.__dayBefore) S.store.set("days", S.TODAY, window.__dayBefore); else S.store.del("days", S.TODAY)'); await wait(60);
+
   /* error log: a script error and a store error are kept on the device; Settings → "Hata kaydı" shows and copies them */
   w.localStorage.removeItem("gunDefteri.errlog");
   const nErr = errors.length;

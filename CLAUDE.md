@@ -78,9 +78,14 @@ Rules that hold everywhere:
   its file. Scripts are classic scripts (not modules) and load in the order listed in `index.html`.
 - **Pure logic goes in `core.js`** with a test in `tests/core.test.js`; the UI file only renders and wires.
 - **Rendering is string building + `innerHTML`.** Every piece of user text goes through `esc()`. No exceptions.
-- **Three stores, one interface** (`watch`, `watchDoc`, `watchRange`, `getDoc`, `set`, `update`, `del`, `dump`,
-  `bulk`). Write through `App.w(S.store.set(...))` so errors reach the banner; call `App.guard()` before writing.
+- **Three stores, one interface** (`watch`, `watchDoc`, `watchRange`, `getDoc`, `set`, `update`, `del`, `patchDoc`,
+  `dump`, `bulk`). Write through `App.w(S.store.set(...))` so errors reach the banner; call `App.guard()` before writing.
   `update` fails on a missing document (also in the local store): use `set` when it may not exist.
+- **Day documents are written as a change.** Change a day only through `saveDay` / `App.mutateDay` (`app-day.js`):
+  they diff against `S.dayRaw[k]` (the day as last read) with `GD.dayDiff` and send `patchDoc` (Firestore
+  `arrayRemove` / `arrayUnion`, merged on the server), so two devices editing the same day offline keep both changes.
+  Anything that reads a day from the store must record it in `S.dayRaw`. Readers use `GD.dedupeBlocks` (a block edited
+  on two devices at once can be stored twice; the next save removes the extra copy).
 - **Tasks:** read `App.allTasks()` for anything shown to the user (real tasks + occurrences of recurring tasks);
   `S.tasks` is only the stored ones. Occurrences are virtual: `id` = `r:<series>:<date>`, `virtual: true`; their
   completion lives in the series' `doneOn` map (`js/app-repeat.js`).
@@ -165,6 +170,8 @@ paths it drives; a typo in a rarely used branch can still slip through, so drive
 
 Be honest about this in every summary until someone does it:
 
+- **The day-document merge against real Firestore** (`patchDoc` with `arrayUnion` / `arrayRemove`, offline then
+  back online). It was tested against a fake Firestore that imitates those operations, not the real one.
 - **The signed-in Firebase build.** Everything was exercised in local-storage mode, in jsdom and against a fake
   Firestore. Real sign-in, real sync between two devices, offline writes catching up, and the "pending writes"
   badge were not tried by the assistant (no credentials, by design).

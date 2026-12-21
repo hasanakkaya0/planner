@@ -34,7 +34,7 @@ and can be added to the iPhone home screen like a native app.
 - **Focus timer:** a Pomodoro timer for a task, a block or a free session. Focus time is logged per day, week and task.
 - **Habits:** daily or N-times-a-week goals with streaks.
 - **Settings:** categories, task types, colors, theme (light / dark / black / system), accent color, day range and timer lengths.
-- **Sync and offline:** Firebase email/password sign-in. Data is cached on the device and syncs when a connection is back. A new version of the app is picked up by a reload; if a window is open or text is being typed, a "Yenile" bar waits instead.
+- **Sync and offline:** Firebase email/password sign-in. Data is cached on the device and syncs when a connection is back. A day is written as a change (blocks added / removed, the note only when it changed), so two devices editing the same day, one of them offline, keep both changes. A new version of the app is picked up by a reload; if a window is open or text is being typed, a "Yenile" bar waits instead.
 - **Backup:** export and import everything as JSON.
 
 ## Keyboard

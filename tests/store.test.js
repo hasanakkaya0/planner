@@ -97,6 +97,45 @@ function fakeDb(data, opts) {
   ctl.rej({ code: "x" }); await w7r;
   eq("a failed write is no longer pending either", [S6.pending, failed], [0, true]);
 
+  /* 6) patchDoc: two devices change the same day; Firestore merges the array changes on the server */
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  function fsLike() {
+    const docs = {}, log = [];
+    const applyOne = (path, v, opts) => {
+      const cur = opts && opts.merge ? Object.assign({}, docs[path] || {}) : {};
+      Object.keys(v).forEach((k) => {
+        const x = v[k];
+        if (x && x.__fv === "union") { const a = (cur[k] || []).slice(); x.a.forEach((e) => { if (!a.some((y) => same(y, e))) a.push(e); }); cur[k] = a; }
+        else if (x && x.__fv === "remove") cur[k] = (cur[k] || []).filter((y) => !x.a.some((e) => same(y, e)));
+        else cur[k] = x;
+      });
+      docs[path] = cur;
+    };
+    const ref = (path) => ({ path, set: (v, o) => { log.push(["set", o]); applyOne(path, v, o); return Promise.resolve(); }, get: () => Promise.resolve({ exists: !!docs[path], data: () => docs[path] }) });
+    const db = { doc: ref, collection: () => ({}), batch: () => { const ops = []; return { set: (r, v, o) => ops.push([r, v, o]), commit: () => { log.push(["batch", ops.map((x) => Object.keys(x[1]).join("+") + (x[2] && x[2].merge ? "/merge" : ""))]); ops.forEach(([r, v, o]) => applyOne(r.path, v, o)); return Promise.resolve(); } }; } };
+    return { db, docs, log };
+  }
+  globalThis.firebase = { firestore: { FieldValue: { arrayUnion: (...a) => ({ __fv: "union", a }), arrayRemove: (...a) => ({ __fv: "remove", a }) } } };
+  const fs1 = fsLike(), F = GDStore.cloudStore(fs1.db, "users/u/");
+  const B1 = { id: "b1", s: 540, e: 600, t: "MATH", c: "ders" }, B2 = { id: "b2", s: 660, e: 720, t: "STAT", c: "ders" }, B3 = { id: "b3", s: 900, e: 960, t: "Spor", c: "kisisel" };
+  fs1.docs["users/u/days/2026-12-22"] = { date: "2026-12-22", blocks: [B1], note: "sabah", skip: [] };
+  /* both devices read the same version, then write their change (the phone's arrives later, after being offline) */
+  await F.patchDoc("days", "2026-12-22", { date: "2026-12-22", arrays: { blocks: { remove: [], add: [B3] } } });
+  await F.patchDoc("days", "2026-12-22", { date: "2026-12-22", arrays: { blocks: { remove: [B1], add: [Object.assign({}, B1, { e: 630 }), B2] } } });
+  const d1 = fs1.docs["users/u/days/2026-12-22"];
+  eq("Firestore: both devices' blocks are kept, the edit replaced the old block, the note was not touched", [d1.blocks.map((b) => b.id + ":" + b.e), d1.note], [["b3:960", "b1:630", "b2:720"], "sabah"]);
+  eq("Firestore: one batch of merge writes (fields, then removals, then additions)", fs1.log[fs1.log.length - 1], ["batch", ["date/merge", "blocks/merge", "blocks/merge"]]);
+  /* 7) a database without array operations (claude.ai): read the latest, merge, write */
+  delete globalThis.firebase;
+  const fs2 = fsLike(), A = GDStore.cloudStore(fs2.db, "");
+  fs2.docs["days/2026-12-22"] = { date: "2026-12-22", blocks: [B1, B3], note: "x", skip: [] };
+  await A.patchDoc("days", "2026-12-22", { date: "2026-12-22", note: "y", arrays: { blocks: { remove: [], add: [B2] }, skip: { remove: [], add: ["r1"] } } });
+  eq("without array operations: the latest version is read and merged", [fs2.docs["days/2026-12-22"].blocks.map((b) => b.id), fs2.docs["days/2026-12-22"].note, fs2.docs["days/2026-12-22"].skip], [["b1", "b3", "b2"], "y", ["r1"]]);
+  /* 8) the local store does the same, and creates a missing document */
+  const L = GDStore.localStore();
+  await L.patchDoc("days", "2026-12-23", { date: "2026-12-23", note: "", arrays: { blocks: { remove: [B1], add: [B2] } } });
+  eq("local store: a missing day is created from the patch", await L.getDoc("days", "2026-12-23"), { date: "2026-12-23", note: "", blocks: [B2] });
+
   console.log((fail ? "✗ " : "✓ ") + pass + " store tests passed" + (fail ? ", " + fail + " failed" : ""));
   process.exit(fail ? 1 : 0);
 })();

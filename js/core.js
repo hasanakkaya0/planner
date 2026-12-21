@@ -89,7 +89,7 @@
   function blocksForDay(dayDoc, recurring, k) {
     var out = [];
     var skip = (dayDoc && Array.isArray(dayDoc.skip)) ? dayDoc.skip : [];
-    ((dayDoc && dayDoc.blocks) || []).forEach(function (b) {
+    dedupeBlocks((dayDoc && dayDoc.blocks) || []).forEach(function (b) {
       if (typeof b.s === "number" && typeof b.e === "number") out.push(Object.assign({}, b, { rec: false }));
     });
     (recurring || []).forEach(function (r) {
@@ -97,6 +97,54 @@
       out.push({ id: r.id, s: r.s, e: r.e, t: r.t, c: r.c, loc: r.loc || "", rec: true });
     });
     return out.sort(function (a, b) { return a.s - b.s || a.e - b.e; });
+  }
+
+  /* ---------- day documents: write the change, not the whole document ----------
+     A day document is {date, blocks: [{id, s, e, t, c, loc?}], note, skip: [series ids]}. Writing it whole means the
+     last device to write wins: a block added on the phone offline was lost when the computer had added another one.
+     dayDiff compares what was last read (raw, as stored) with the new state and returns only the change; blocks and
+     skip become "remove these exact entries / add these" (Firestore arrayRemove / arrayUnion, which merge on the
+     server), the note is written only when it changed. GDStore.applyPatch does the same merge in plain JS (local store,
+     claude.ai database, tests). A block edited on two devices at once can end up twice: dedupeBlocks keeps one. */
+  function canonBlock(b) {
+    var o = { id: b.id, s: b.s, e: b.e, t: b.t, c: b.c };
+    if (b.loc) o.loc = b.loc;
+    return o;
+  }
+  /* deep equality that ignores key order (Firestore compares maps by value) */
+  function stableJson(v) {
+    if (Array.isArray(v)) return "[" + v.map(stableJson).join(",") + "]";
+    if (v && typeof v === "object") return "{" + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ":" + stableJson(v[k]); }).join(",") + "}";
+    return JSON.stringify(v);
+  }
+  /* entries of `raw` that have no equal in `next` (each `next` entry matches one raw entry) → remove;
+     entries of `next` without an equal in `raw` → add */
+  function arrayDiff(raw, next) {
+    var left = raw.map(stableJson), used = raw.map(function () { return false; }), add = [];
+    next.forEach(function (x) {
+      var j = -1, sx = stableJson(x);
+      for (var i = 0; i < left.length; i++) { if (!used[i] && left[i] === sx) { j = i; break; } }
+      if (j >= 0) used[j] = true; else add.push(x);
+    });
+    return { remove: raw.filter(function (x, i) { return !used[i]; }), add: add };
+  }
+  /* base: the stored document as last read (null: it does not exist). next: {blocks, note, skip}.
+     → null when nothing changed, else {date, note?, arrays: {blocks?: {remove, add}, skip?: {remove, add}}} */
+  function dayDiff(k, base, next) {
+    var b = base || {}, out = { date: k, arrays: {} }, changed = !base || b.date !== k;
+    var bl = arrayDiff(Array.isArray(b.blocks) ? b.blocks : [], (next.blocks || []).map(canonBlock));
+    if (bl.remove.length || bl.add.length) { out.arrays.blocks = bl; changed = true; }
+    var sk = arrayDiff(Array.isArray(b.skip) ? b.skip : [], (next.skip || []).filter(function (x, i, a) { return a.indexOf(x) === i; }));
+    if (sk.remove.length || sk.add.length) { out.arrays.skip = sk; changed = true; }
+    var note = next.note || "";
+    if (note !== (typeof b.note === "string" ? b.note : "") || !base) { out.note = note; changed = true; }
+    return changed ? out : null;
+  }
+  /* one block per id: the last copy wins (an edit is appended after the old copy is removed) */
+  function dedupeBlocks(blocks) {
+    var seen = {}, out = [];
+    for (var i = (blocks || []).length - 1; i >= 0; i--) { var b = blocks[i]; if (b && !seen[b.id]) { seen[b.id] = true; out.unshift(b); } }
+    return out;
   }
 
   /* Spreads overlapping blocks into side-by-side lanes; adds _lane and _lanes to each block. */
@@ -771,7 +819,7 @@
     weekDays: weekDays, monthStart: monthStart, addMonths: addMonths, monthGrid: monthGrid, isoWeek: isoWeek, weekLabel: weekLabel,
     daySummary: daySummary,
     toMin: toMin, fmtMin: fmtMin, durText: durText, blockError: blockError,
-    recurringOn: recurringOn, blocksForDay: blocksForDay, lanes: lanes, freeSlots: freeSlots, bestFreeSlot: bestFreeSlot, firstFreeSlot: firstFreeSlot, dayLoad: dayLoad, EST_MINUTES: EST_MINUTES, plannedMinutes: plannedMinutes,
+    recurringOn: recurringOn, blocksForDay: blocksForDay, lanes: lanes, dayDiff: dayDiff, dedupeBlocks: dedupeBlocks, canonBlock: canonBlock, freeSlots: freeSlots, bestFreeSlot: bestFreeSlot, firstFreeSlot: firstFreeSlot, dayLoad: dayLoad, EST_MINUTES: EST_MINUTES, plannedMinutes: plannedMinutes,
     visibleTasks: visibleTasks, fitsScreen: fitsScreen, fitHourHeight: fitHourHeight, gpaStats: gpaStats, retakeGains: retakeGains, neededAverage: neededAverage, honorOf: honorOf, letterFor: letterFor, round2: round2, gradePoint: gradePoint, GRADE_LETTERS: GRADE_LETTERS, GRADE_OTHER: GRADE_OTHER, greeting: greeting, dayProgress: dayProgress, catIcon: catIcon, nextUp: nextUp, dueReminders: dueReminders, activeSeries: activeSeries, oldDoneTasks: oldDoneTasks, statsRange: statsRange, subProgress: subProgress, expandRecurringTasks: expandRecurringTasks, parseVirtualId: parseVirtualId, statusFilter: statusFilter, searchTasks: searchTasks, overdue: overdue, upcoming: upcoming, openCountByDay: openCountByDay, untilText: untilText,
     doneOn: doneOn, streak: streak, weekCount: weekCount, weekStreak: weekStreak, habitProgress: habitProgress,
     normalizeBackup: normalizeBackup,

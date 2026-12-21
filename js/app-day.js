@@ -205,9 +205,18 @@
   }
 
   /* ---------- day document ---------- */
+  /* Writes only what changed since the day was last read (GD.dayDiff): two devices editing the same day, one of them
+     offline, keep both changes. When the day was never read here, the whole document is written as before. */
   function saveDay(k, doc) {
-    const blocks = (doc.blocks || []).map((b) => { const o = { id: b.id, s: b.s, e: b.e, t: b.t, c: b.c }; if (b.loc) o.loc = b.loc; return o; });
-    return App.w(S.store.set("days", k, { date: k, blocks: blocks, note: doc.note || "", skip: doc.skip || [] }));
+    const base = S.dayRaw[k];
+    if (base === undefined || !S.store.patchDoc) {
+      const blocks = (doc.blocks || []).map(GD.canonBlock);
+      return App.w(S.store.set("days", k, { date: k, blocks: blocks, note: doc.note || "", skip: doc.skip || [] }));
+    }
+    const patch = GD.dayDiff(k, base, doc);
+    if (!patch) return Promise.resolve();
+    S.dayRaw[k] = GDStore.applyPatch(base, patch);   /* what it is about to be, until the store reports back */
+    return App.w(S.store.patchDoc("days", k, patch));
   }
   function subDay() {
     if (S.unsubDay) { S.unsubDay(); S.unsubDay = null; }
@@ -215,10 +224,11 @@
     const k = S.sel;
     S.dayLoaded = false;
     S.unsubDay = S.store.watchDoc("days", k, (d) => {
+      S.dayRaw[k] = d || null;
       if (k !== S.sel) return;
       S.dayDoc = {
-        /* known fields only (v1 also saved the overlap fields _lane/_lanes) */
-        blocks: d && Array.isArray(d.blocks) ? d.blocks.map((b) => ({ id: b.id, s: b.s, e: b.e, t: b.t, c: b.c, loc: b.loc || "" })) : [],
+        /* known fields only (v1 also saved the overlap fields _lane/_lanes); one copy per block id */
+        blocks: d && Array.isArray(d.blocks) ? GD.dedupeBlocks(d.blocks).map((b) => ({ id: b.id, s: b.s, e: b.e, t: b.t, c: b.c, loc: b.loc || "" })) : [],
         note: d && typeof d.note === "string" ? d.note : "",
         skip: d && Array.isArray(d.skip) ? d.skip : []
       };
@@ -385,6 +395,7 @@
   async function blocksOn(k) {
     if (k === S.sel && S.dayLoaded) return App.currentBlocks();
     const base = S.rangeDays[k] || (S.store ? await S.store.getDoc("days", k) : null);
+    if (!S.rangeDays[k] && S.store) S.dayRaw[k] = base;
     return GD.blocksForDay(base, S.recurring, k);
   }
   /* ---------- change a day's blocks (reads it first if not loaded) ---------- */
@@ -393,8 +404,9 @@
     if (k === S.sel && S.dayLoaded) base = S.dayDoc;
     else if (S.rangeDays[k]) base = S.rangeDays[k];
     else base = await S.store.getDoc("days", k);
+    if (!(k === S.sel && S.dayLoaded)) S.dayRaw[k] = base || null;
     const doc = {
-      blocks: ((base && base.blocks) || []).map((b) => ({ id: b.id, s: b.s, e: b.e, t: b.t, c: b.c, loc: b.loc || "" })),
+      blocks: GD.dedupeBlocks((base && base.blocks) || []).map((b) => ({ id: b.id, s: b.s, e: b.e, t: b.t, c: b.c, loc: b.loc || "" })),
       note: base && typeof base.note === "string" ? base.note : "",
       skip: base && Array.isArray(base.skip) ? base.skip.slice() : []
     };

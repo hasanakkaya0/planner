@@ -88,7 +88,7 @@
     S.unsubRange = S.store.watchRange("days", "date", from, to, (rows) => {
       if (S.rangeKey !== rk) return;
       const m = {};
-      rows.forEach((r) => { m[GD.isKey(r.date) ? r.date : r.id] = r; });
+      rows.forEach((r) => { const k = GD.isKey(r.date) ? r.date : r.id; m[k] = r; S.dayRaw[k] = r; });
       S.rangeDays = m;
       if (S.view !== "day") renderRange();
     }, App.onErr);

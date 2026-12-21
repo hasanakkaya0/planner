@@ -7,6 +7,10 @@
      watch(col, cb)        → unsub   cb([{id, ...fields}])
      watchDoc(col, id, cb) → unsub   cb(fields | null)
      set / update / del    → Promise
+     patchDoc(col, id, patch) → Promise   patch = {field: value…, arrays: {field: {remove: [...], add: [...]}}}: writes the
+                           plain fields and merges the arrays (removes entries equal to `remove`, adds `add` entries that
+                           are not there). Creates the document when missing. Firestore does the array part on the server
+                           (arrayRemove / arrayUnion), so two devices writing the same document keep both changes.
      dump()                → Promise<{col: {id: fields}}>
      bulk(data)            → Promise   (restore from backup; documents with the same id are overwritten) */
 (function (root) {
@@ -24,6 +28,25 @@
   };
   var BATCH = 400;   /* Firestore allows 500 writes per batch */
   var LS_KEY = "gunDefteri.v1";
+
+  /* deep equality that ignores key order (as Firestore compares array entries) */
+  function stableJson(v) {
+    if (Array.isArray(v)) return "[" + v.map(stableJson).join(",") + "]";
+    if (v && typeof v === "object") return "{" + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ":" + stableJson(v[k]); }).join(",") + "}";
+    return JSON.stringify(v);
+  }
+  /* patchDoc in plain JS: the same result Firestore gives (see the interface above) */
+  function applyPatch(doc, patch) {
+    var out = JSON.parse(JSON.stringify(doc || {})), arrays = patch.arrays || {};
+    Object.keys(patch).forEach(function (k) { if (k !== "arrays") out[k] = JSON.parse(JSON.stringify(patch[k])); });
+    Object.keys(arrays).forEach(function (f) {
+      var a = arrays[f], rem = (a.remove || []).map(stableJson);
+      var cur = (Array.isArray(out[f]) ? out[f] : []).filter(function (x) { return rem.indexOf(stableJson(x)) < 0; });
+      (a.add || []).forEach(function (x) { var sx = stableJson(x); if (!cur.some(function (y) { return stableJson(y) === sx; })) cur.push(JSON.parse(JSON.stringify(x))); });
+      out[f] = cur;
+    });
+    return out;
+  }
 
   function rows(snapDocs) {
     return snapDocs.map(function (d) { return Object.assign({ id: d.id }, d.data() || {}); });
@@ -70,6 +93,21 @@
       set: function (col, id, data) { return track(db.doc(pre + col + "/" + id).set(data)); },
       update: function (col, id, patch) { return track(db.doc(pre + col + "/" + id).update(patch)); },
       del: function (col, id) { return track(db.doc(pre + col + "/" + id).delete()); },
+      patchDoc: function (col, id, patch) {
+        var ref = db.doc(pre + col + "/" + id), arrays = patch.arrays || {};
+        var fs = root.firebase && root.firebase.firestore, FV = fs && fs.FieldValue;
+        if (FV && FV.arrayUnion && FV.arrayRemove && typeof db.batch === "function") {
+          /* Firestore: one batch (queued while offline) — the plain fields, then the removals, then the additions */
+          var b = db.batch(), plain = {};
+          Object.keys(patch).forEach(function (k) { if (k !== "arrays") plain[k] = patch[k]; });
+          b.set(ref, plain, { merge: true });
+          Object.keys(arrays).forEach(function (f) { var o = {}; if ((arrays[f].remove || []).length) { o[f] = FV.arrayRemove.apply(FV, arrays[f].remove); b.set(ref, o, { merge: true }); } });
+          Object.keys(arrays).forEach(function (f) { var o = {}; if ((arrays[f].add || []).length) { o[f] = FV.arrayUnion.apply(FV, arrays[f].add); b.set(ref, o, { merge: true }); } });
+          return track(b.commit());
+        }
+        /* a database without array operations (claude.ai): read the latest version, merge here, write it */
+        return track(ref.get().then(function (d) { return ref.set(applyPatch(d.exists ? d.data() : null, patch)); }));
+      },
       dump: function () {
         var out = {};
         return COLS.reduce(function (p, col) {
@@ -201,6 +239,7 @@
         state[col][id] = merge(state[col][id], JSON.parse(JSON.stringify(patch))); save(); emit(col, id); return Promise.resolve();
       },
       del: function (col, id) { delete state[col][id]; save(); emit(col, id); return Promise.resolve(); },
+      patchDoc: function (col, id, patch) { state[col][id] = applyPatch(state[col][id], patch); save(); emit(col, id); return Promise.resolve(); },
       dump: function () { return Promise.resolve(JSON.parse(JSON.stringify(state))); },
       bulk: function (data) {
         var n = 0;
@@ -231,7 +270,7 @@
     }, function () { var s = localStore(); s.fallback = true; return s; });
   }
 
-  var GDStore = { create: create, localStore: localStore, cloudStore: cloudStore, COLS: COLS };
+  var GDStore = { create: create, localStore: localStore, cloudStore: cloudStore, applyPatch: applyPatch, COLS: COLS };
   if (typeof module !== "undefined" && module.exports) module.exports = GDStore;
   else root.GDStore = GDStore;
 })(typeof window !== "undefined" ? window : globalThis);

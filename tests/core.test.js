@@ -96,6 +96,31 @@ eq("free gap: the longest of several, within 07-24", GD.bestFreeSlot([{ s: 540, 
 eq("free gap: today starts at the next quarter hour", GD.bestFreeSlot([], 7, 24, 9 * 60 + 7), { s: 555, e: 1440 });
 eq("free gap: nothing left after the end of the day range, or when gaps are under an hour", [GD.bestFreeSlot([], 7, 22, 22 * 60 + 5), GD.bestFreeSlot([{ s: 450, e: 1390 }], 7, 24, null)], [null, null]);
 eq("free gap: 06-22 counts the early hours too, and picks the longest (here the afternoon)", [GD.bestFreeSlot([{ s: 600, e: 660 }], 6, 22, null), GD.bestFreeSlot([{ s: 480, e: 1200 }], 6, 22, null)], [{ s: 660, e: 1320 }, { s: 360, e: 480 }]);
+/* day documents: write the change, so two devices editing the same day keep both changes */
+const K = "2026-12-22";
+const B1 = { id: "b1", s: 540, e: 600, t: "MATH", c: "ders" }, B2 = { id: "b2", s: 660, e: 720, t: "STAT", c: "ders", loc: "M-13" };
+const D0 = { date: K, blocks: [B1], note: "sabah", skip: [] };
+eq("day diff: nothing changed → no write", GD.dayDiff(K, D0, { blocks: [Object.assign({}, B1, { loc: "" })], note: "sabah", skip: [] }), null);
+eq("day diff: an added block is an add, the note is left alone", GD.dayDiff(K, D0, { blocks: [B1, B2], note: "sabah", skip: [] }), { date: K, arrays: { blocks: { remove: [], add: [B2] } } });
+eq("day diff: an edited block is 'remove the old one, add the new one'", GD.dayDiff(K, D0, { blocks: [Object.assign({}, B1, { e: 630 })], note: "sabah", skip: [] }).arrays.blocks, { remove: [B1], add: [Object.assign({}, B1, { e: 630 })] });
+eq("day diff: only the note changed → only the note", GD.dayDiff(K, D0, { blocks: [B1], note: "akşam", skip: [] }), { date: K, arrays: {}, note: "akşam" });
+eq("day diff: a skipped series is added to skip", GD.dayDiff(K, D0, { blocks: [B1], note: "sabah", skip: ["r1", "r1"] }).arrays, { skip: { remove: [], add: ["r1"] } });
+eq("day diff: a new day writes everything", GD.dayDiff(K, null, { blocks: [B1], note: "", skip: [] }), { date: K, arrays: { blocks: { remove: [], add: [B1] } }, note: "" });
+eq("day diff: an old block with extra fields (v1 _lane) is rewritten clean", GD.dayDiff(K, { date: K, blocks: [Object.assign({ _lane: 0 }, B1)], note: "", skip: [] }, { blocks: [B1], note: "" }).arrays.blocks, { remove: [Object.assign({ _lane: 0 }, B1)], add: [B1] });
+/* the case that lost data: phone (offline) and computer both start from D0 */
+const phone = GD.dayDiff(K, D0, { blocks: [B1, B2], note: "sabah", skip: [] });
+const PC = { id: "b3", s: 900, e: 960, t: "Spor", c: "kisisel" };
+const pc = GD.dayDiff(K, D0, { blocks: [B1, PC], note: "sabah", skip: [] });
+const bids = (d) => d.blocks.map((b) => b.id).sort();
+eq("two devices adding blocks to the same day keep both, in either order", [bids(GDStore.applyPatch(GDStore.applyPatch(D0, phone), pc)), bids(GDStore.applyPatch(GDStore.applyPatch(D0, pc), phone))], [["b1", "b2", "b3"], ["b1", "b2", "b3"]]);
+const del = GD.dayDiff(K, D0, { blocks: [], note: "sabah", skip: [] });
+eq("a delete on one device and an add on the other: both happen", bids(GDStore.applyPatch(GDStore.applyPatch(D0, del), pc)), ["b3"]);
+const ed1 = GD.dayDiff(K, D0, { blocks: [Object.assign({}, B1, { e: 630 })], note: "sabah" }), ed2 = GD.dayDiff(K, D0, { blocks: [Object.assign({}, B1, { t: "MATH 119" })], note: "sabah" });
+const both = GDStore.applyPatch(GDStore.applyPatch(D0, ed1), ed2);
+eq("the same block edited on both: stored twice, read once (the later edit)", [both.blocks.length, GD.dedupeBlocks(both.blocks).map((b) => b.t), GD.blocksForDay(both, [], K).length], [2, ["MATH 119"], 1]);
+const heal = GD.dayDiff(K, both, { blocks: GD.dedupeBlocks(both.blocks), note: "sabah" });
+eq("the next save removes the extra copy", GDStore.applyPatch(both, heal).blocks.length, 1);
+eq("apply: a missing document is created from the patch", GDStore.applyPatch(null, { date: K, note: "", arrays: { skip: { remove: ["x"], add: ["r1"] } } }), { date: K, note: "", skip: ["r1"] });
 /* place a task in the first free gap that fits its estimate; a day's load */
 const BUSY = [{ s: 540, e: 600 }, { s: 630, e: 720 }];   /* 09-10, 10:30-12 */
 eq("first fit: a 30-minute task goes in the 10:00-10:30 gap, a 45-minute one after 12:00", [GD.firstFreeSlot(BUSY, 9, 22, null, 30), GD.firstFreeSlot(BUSY, 9, 22, null, 45)], [{ s: 600, e: 630 }, { s: 720, e: 765 }]);

@@ -23,6 +23,7 @@ S.logs = {};
 S.recurring = [];
 S.dayDoc = { blocks: [], note: "", skip: [] };
 S.dayLoaded = false;
+S.dayRaw = {};   /* day key → the day document as last read from the store (null: it does not exist); saveDay writes the change against it */
 S.unsubDay = null;
 S.pendingNote = null;
 S.noteTimer = null;
