@@ -128,6 +128,19 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   $("tTitle").value = "yarım kalan"; $("tTitle").focus();
   eq("so does a focused text field with text in it", newVer(), "offered");
   $("tTitle").value = ""; $("tTitle").blur(); $("newVer").hidden = true;
+  /* error log: a script error and a store error are kept on the device; Settings → "Hata kaydı" shows and copies them */
+  w.localStorage.removeItem("gunDefteri.errlog");
+  const nErr = errors.length;
+  w.dispatchEvent(new w.ErrorEvent("error", { message: "deneme hatası", filename: "http://localhost/js/app-day.js?v=1", lineno: 12, colno: 5 }));
+  w.dispatchEvent(new w.ErrorEvent("error", { message: "deneme hatası", filename: "http://localhost/js/app-day.js?v=1", lineno: 12, colno: 5 }));
+  errors.splice(nErr);   /* these two were made on purpose */
+  w.eval('App.onErr({ code: "unavailable", message: "offline" })');
+  const elog = JSON.parse(w.localStorage.getItem("gunDefteri.errlog") || "[]");
+  eq("errors are logged with where they happened; a repeat is counted, not added", elog.map((x) => [x.m, x.w, x.n || 1]), [["deneme hatası", "app-day.js:12:5", 2], ["Kayıt hatası (unavailable): offline", "store", 1]]);
+  $("setBtn").click(); await wait(100); $("sErrLog").click(); await wait(60);
+  eq("the window shows the log with a header to copy", [$("modal").textContent.includes("Hata kaydı"), $("elText").value.includes("Sürüm:"), $("elText").value.includes(" (2 kez)  deneme hatası  @ app-day.js:12:5")], [true, true, true]);
+  $("elClear").click(); $("elClear").click(); await wait(60);
+  eq("'Temizle' (two steps) empties it", [w.localStorage.getItem("gunDefteri.errlog"), $("modalBg").hidden], [null, true]);
   /* duration estimate: set in the task window, shown on the row and in the day's load; "Boş aralığa yerleştir" */
   $("tTitle").value = "Tahminli iş"; $("tAdd").click(); await wait(120);
   const estId = w.eval('S.tasks.find(t => t.title === "Tahminli iş").id');

@@ -40,6 +40,7 @@
   }
   function onErr(e) {
     const c = e && e.code;
+    App.logError("Kayıt hatası" + (c ? " (" + c + ")" : "") + ": " + ((e && e.message) || e), "store");
     if (c === "invalid_argument") { S.writable = false; banner("Değişiklik kaydedilemedi: bu sayfada yazma yetkin yok.", true); }
     else if (c === "quota_exceeded") banner("Depolama doldu. Eski günlerin notlarını / bitmiş görevleri silmen gerekiyor.", true);
     else if (c === "resource_exhausted") banner("Çok hızlı gitti, bir saniye bekle ve tekrar dene.");

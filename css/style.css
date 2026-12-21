@@ -1342,3 +1342,6 @@ body.fit .foot{padding-block:4px 6px}
 .pill.est{color:var(--ink-soft);border-color:var(--rule)}
 #freeHint .load b{color:var(--ink)}
 #freeHint .load.over,#freeHint .load.over b{color:var(--rose);font-weight:600}
+
+/* error log window */
+.errlog{width:100%;font-family:var(--f-mono);font-size:calc(11.5px * var(--fs,1));line-height:1.5;white-space:pre;overflow:auto;resize:vertical}

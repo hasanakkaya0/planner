@@ -10,6 +10,12 @@
   /* newest first */
   const NEWS = [
     {
+      id: "2026-12-22", date: "22 Aralık 2026", title: "Hata kaydı",
+      items: [
+        { t: "Hata kaydı", d: "Bir şey ters giderse uygulama hatayı bu cihazda not eder. Sorunu bildirirken “Kopyala”ya basıp metni yapıştırman yeter; sürüm, tarayıcı ve ekran bilgisi de içinde olur.", w: "Ayarlar → Hata kaydı" }
+      ]
+    },
+    {
       id: "2026-12-21b", date: "21 Aralık 2026", title: "Süre tahmini",
       items: [
         { t: "Görevlere süre tahmini", d: "Bir göreve “45 dk”, “2 sa” gibi bir süre ver. Çizelgenin üstünde günün yükü görünür: görevlerin toplam süresi ve günde kalan boş zaman. Sığmıyorsa kırmızı olur.", w: "Görevi aç → Süre tahmini" },

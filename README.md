@@ -64,6 +64,7 @@ js/app-quickadd.js     quick add bar
 js/app-dnd.js          drag and drop on the timeline
 js/app-deep.js         deep focus (full-screen timer view)
 js/app-focus.js        focus timer
+js/app-errlog.js       error log window (Settings → Hata kaydı); the log is written in app-state.js
 js/app.js              event wiring, subscriptions, start-up (loaded last)
 sw.js, manifest.webmanifest, icons/   installable PWA and offline support
 fonts/                 Plus Jakarta Sans (latin + latin-ext, SIL OFL; see fonts/LICENSE.txt), served from this site so it works offline

@@ -92,7 +92,7 @@ Rules that hold everywhere:
 
 `theme` (light / dark / black; absent = follow the device), `palette`, `fs` (reading size), `dens` (density),
 `accent` (cache of the synced main colour, for the pre-paint script), `view`, `tab`, `notif` + `notified`
-(reminders), `welcome`, `news` (last "what's new" id seen), `gradeTarget`, `focus` (running timer), `seeded`,
+(reminders), `welcome`, `news` (last "what's new" id seen), `gradeTarget`, `focus` (running timer), `errlog` (last 50 errors, Settings → Hata kaydı), `seeded`,
 `v1` (all data, local-storage mode). Synced settings (categories, kinds, day range, main colour, timer lengths)
 are the `settings/main` document.
 

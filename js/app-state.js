@@ -54,3 +54,26 @@ S.statsDays = 30;
 S.deep = false;   /* the full-screen focus view is open */
 S.gradeBase = null;   /* {cgpa, credits} of the "previous total" */
 S.gradeTerms = [];    /* [{id, name, courses: [{id, name, credit, grade, old, scn}]}] */
+
+/* Error log: script errors, failed promises and store errors are kept on this device (the last 50) so they can be
+   copied from Settings → "Hata kaydı" and sent along with a problem report. Installed here, in the first app file,
+   to catch as much as possible. The window that shows it is js/app-errlog.js. */
+const ERRLOG_KEY = "gunDefteri.errlog";
+function logError(msg, where) {
+  try {
+    const list = JSON.parse(localStorage.getItem(ERRLOG_KEY) || "[]");
+    const m = String(msg || "bilinmeyen hata").slice(0, 300), w = String(where || "").trim().replace(/^at /, "").slice(0, 200), last = list[list.length - 1];
+    if (last && last.m === m && last.w === w) { last.n = (last.n || 1) + 1; last.t = new Date().toISOString(); }   /* the same error again: count it */
+    else list.push({ t: new Date().toISOString(), m: m, w: w });
+    localStorage.setItem(ERRLOG_KEY, JSON.stringify(list.slice(-50)));
+  } catch (e) { /* storage full or blocked: nothing to do */ }
+}
+window.addEventListener("error", (e) => {
+  if (!e || (!e.message && !e.error)) return;   /* a resource that failed to load (image, font): not a script error */
+  logError(e.message || String(e.error), (e.filename ? e.filename.split("/").pop().split("?")[0] + ":" + e.lineno + ":" + e.colno : "") || (e.error && e.error.stack ? String(e.error.stack).split("\n")[1] : ""));
+});
+window.addEventListener("unhandledrejection", (e) => {
+  const r = e && e.reason;
+  logError("İşlem başarısız: " + ((r && (r.message || r.code)) || r), r && r.stack ? String(r.stack).split("\n")[1] : "");
+});
+App.logError = logError;
