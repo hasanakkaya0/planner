@@ -162,6 +162,7 @@
         kind: typeof o.kind === "string" && o.kind ? o.kind : "normal",
         date: GD.isKey(o.date) ? o.date : null, done: !!o.done, imp: !!o.imp, doneAt: o.doneAt || null, createdAt: o.createdAt || 0,
         blk: typeof o.blk === "string" && o.blk ? o.blk : null,
+        est: +o.est > 0 ? +o.est : null,
         note: typeof o.note === "string" ? o.note : "",
         subs: Array.isArray(o.subs) ? o.subs.filter((x) => x && typeof x.t === "string").map((x) => ({ t: x.t, d: !!x.d })) : []
       }));

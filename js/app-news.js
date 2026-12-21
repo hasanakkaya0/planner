@@ -10,6 +10,13 @@
   /* newest first */
   const NEWS = [
     {
+      id: "2026-12-21b", date: "21 Aralık 2026", title: "Süre tahmini",
+      items: [
+        { t: "Görevlere süre tahmini", d: "Bir göreve “45 dk”, “2 sa” gibi bir süre ver. Çizelgenin üstünde günün yükü görünür: görevlerin toplam süresi ve günde kalan boş zaman. Sığmıyorsa kırmızı olur.", w: "Görevi aç → Süre tahmini" },
+        { t: "Boş aralığa yerleştir", d: "Görev penceresindeki düğme, görevi süresi kadar ilk boş aralığa blok olarak koyar (süre yoksa 1 saat). “Geri al” ile kaldırırsın. Görevi çizelgeye sürüklersen de blok artık süresi kadar olur.", w: "Görevi aç → Boş aralığa yerleştir" }
+      ]
+    },
+    {
       id: "2026-12-21", date: "21 Aralık 2026", title: "Tekrar hesabı ve gecikenler",
       items: [
         { t: "Hangi dersi tekrar alsam?", d: "Notlar penceresinde bir tablo: bir dersi tekrar alıp seçtiğin notu (ör. BB) alırsan GANO'nun kaç olacağı ve ne kadar artacağı. En çok artıran ders en üstte.", w: "Notlar → “Hangi dersi tekrar alsam?”", open: "grades", b: "Notlara git" },

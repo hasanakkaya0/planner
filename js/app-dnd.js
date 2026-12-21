@@ -158,8 +158,9 @@
       return;
     }
     if (m == null || isNaN(m)) return;
-    const bid = uid();
-    App.mutateDay(S.sel, (doc) => { doc.blocks.push({ id: bid, s: m, e: m + 60, t: t.title, c: t.cat }); });
-    App.toast("“" + t.title.slice(0, 30) + "” " + GD.fmtMin(m) + "–" + GD.fmtMin(m + 60) + " arasına yerleşti", () => App.mutateDay(S.sel, (doc) => { doc.blocks = doc.blocks.filter((x) => x.id !== bid); }));
+    const bid = uid(), len = +t.est || 60;   /* as long as its estimate, else an hour */
+    const e2 = Math.min(m + len, 24 * 60);
+    App.mutateDay(S.sel, (doc) => { doc.blocks.push({ id: bid, s: m, e: e2, t: t.title, c: t.cat }); });
+    App.toast("“" + t.title.slice(0, 30) + "” " + GD.fmtMin(m) + "–" + GD.fmtMin(e2) + " arasına yerleşti", () => App.mutateDay(S.sel, (doc) => { doc.blocks = doc.blocks.filter((x) => x.id !== bid); }));
   });
 })();

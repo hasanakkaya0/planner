@@ -1337,3 +1337,8 @@ body.fit .foot{padding-block:4px 6px}
   .gr-row,.gr-row:has(.gr-scn){grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) auto;margin-bottom:12px}
   .gr-row .gr-name{grid-column:1/-1}
 }
+
+/* duration estimate on a task row, and the day's load next to the free-gap hint */
+.pill.est{color:var(--ink-soft);border-color:var(--rule)}
+#freeHint .load b{color:var(--ink)}
+#freeHint .load.over,#freeHint .load.over b{color:var(--rose);font-weight:600}

@@ -34,6 +34,7 @@
     const searching = !!S.tSearch.trim();
     const items = searching ? GD.searchTasks(S.tasks, S.tSearch, S.tFilter, S.TODAY) : GD.statusFilter(GD.visibleTasks(allTasks(), S.sel, S.TODAY), S.tFilter);
     const open = items.filter((x) => !x.t.done).length;
+    if (App.renderFreeHint) App.renderFreeHint();   /* the day's load follows the tasks */
     $("tCount").textContent = searching ? items.length + " sonuç" : items.length ? open + " açık / " + items.length : "";
 
     const od = S.sel === S.TODAY && !searching && S.tFilter === "all" ? GD.overdue(S.tasks, S.TODAY) : [];
@@ -67,6 +68,7 @@
           if (t.virtual) meta += '<span class="pill rep">↻ tekrar</span>';
           const sp = GD.subProgress(t), hasDetail = sp.total || (t.note && t.note.trim());
           if (hasDetail) meta += '<span class="pill sub' + (sp.total && sp.done === sp.total ? " all" : "") + '" data-subs-toggle="' + esc(t.id) + '" title="Alt görevleri ve notu göster / gizle">' + (S.subsOpen[t.id] ? "▾ " : "▸ ") + (sp.total ? sp.done + "/" + sp.total : "not") + "</span>";
+          if (+t.est > 0 && !t.done) meta += '<span class="pill est" title="Süre tahmini">~' + GD.durText(+t.est) + "</span>";
           if (S.focusByTask[t.id]) meta += '<span class="pill fc">odak ' + GD.durText(S.focusByTask[t.id]) + "</span>";
           html += '<li class="task' + (t.done ? " done" : "") + (isJust(t.id) ? " just" : "") + '"' + (t.done || t.virtual ? "" : ' draggable="true" data-tid="' + esc(t.id) + '" title="Çizelgeye sürükleyip saat ver"') + ">" +
             '<button class="chk" data-toggle="' + esc(t.id) + '" aria-label="Tamamlandı" aria-pressed="' + t.done + '">' + CHECK + "</button>" +
@@ -162,6 +164,23 @@
       olds.reduce((p, x) => p.then(() => S.store.update("tasks", x[0], { date: x[1] })), Promise.resolve()).catch(App.onErr);
     });
   }
+  /* Put a task in the earliest free gap of its day that fits its estimate (1 hour without one) as a block, and link
+     it to that block. Its day: its own date from today on; overdue or undated → today. One undo takes both back. */
+  async function placeTask(t) {
+    if (!App.guard()) return;
+    const len = +t.est || 60, day = t.date && t.date >= S.TODAY ? t.date : S.TODAY;
+    const n = new Date(), blocks = await App.blocksOn(day);
+    const slot = GD.firstFreeSlot(blocks, GD.DAY_START, GD.DAY_END, day === S.TODAY ? n.getHours() * 60 + n.getMinutes() : null, len);
+    const when = day === S.TODAY ? "Bugün" : App.fmtShort(day);
+    if (!slot) { App.banner(when + " " + GD.durText(len) + " boş aralık kalmadı."); return; }
+    const bid = uid(), old = { date: t.date || null, blk: t.blk || null };
+    await App.mutateDay(day, (doc) => { doc.blocks.push({ id: bid, s: slot.s, e: slot.e, t: t.title, c: t.cat }); });
+    App.w(S.store.update("tasks", t.id, { date: day, blk: bid }));
+    App.toast("“" + t.title.slice(0, 30) + "” " + (day === S.TODAY ? "" : App.fmtShort(day) + " ") + GD.fmtMin(slot.s) + "–" + GD.fmtMin(slot.e) + " arasına yerleşti", () => {
+      App.mutateDay(day, (doc) => { doc.blocks = doc.blocks.filter((x) => x.id !== bid); });
+      App.w(S.store.update("tasks", t.id, old));
+    });
+  }
   const subRow = (x) => '<div class="sub-edit"><input type="checkbox" aria-label="Tamamlandı"' + (x.d ? " checked" : "") + '><input type="text" maxlength="80" value="' + esc(x.t) + '" placeholder="Alt görev" autocomplete="off"><button type="button" class="sub-x" aria-label="Alt görevi sil">×</button></div>';
   function openTaskModal(id) {
     const v = GD.parseVirtualId(id);
@@ -173,6 +192,8 @@
       '<label class="field"><span>Tür</span><select id="mK">' + App.kindOptions(t.kind) + "</select></label></div>" +
       '<div class="row"><label class="field"><span>Tarih</span><input type="date" id="mD" value="' + (t.date || "") + '"></label>' +
       '<div class="field"><span>&nbsp;</span><button type="button" class="btn-ghost" id="mNoDate">Tarihsiz yap</button></div></div>' +
+      '<div class="row"><label class="field"><span>Süre tahmini</span><select id="mE"><option value="">Yok</option>' + GD.EST_MINUTES.map((m) => App.opt(String(m), GD.durText(m), String(t.est || ""))).join("") + "</select></label>" +
+      (t.done ? "" : '<div class="field"><span>&nbsp;</span><button type="button" class="btn-ghost" id="mPlace" title="Süresi kadar ilk boş aralığa blok olarak koyar (süre yoksa 1 saat)">Boş aralığa yerleştir</button></div>') + "</div>" +
       '<label class="field"><span>Not</span><textarea id="mNote" rows="3" maxlength="600" placeholder="Açıklama, bağlantı, hatırlatma…">' + esc(t.note || "") + "</textarea></label>" +
       '<div class="field"><span>Alt görevler</span><div id="mSubs" class="sub-edit-list">' + (t.subs || []).map(subRow).join("") + '</div><button type="button" class="linkbtn" id="mSubAdd">+ Alt görev ekle</button></div>' +
       '<label class="field" id="mBWrap" hidden><span>Hangi derste / blokta</span><select id="mB"><option value="">Otomatik (adından bul)</option></select></label>' +
@@ -190,9 +211,13 @@
       const done = $("mDone").checked;
       const blk = $("mBWrap").hidden ? t.blk : ($("mB").value || null);
       const subs = Array.from($("mSubs").querySelectorAll(".sub-edit")).map((r) => ({ t: r.querySelector("input[type=text]").value.trim(), d: r.querySelector("input[type=checkbox]").checked })).filter((x) => x.t);
-      App.w(S.store.update("tasks", id, { title: title, cat: $("mC").value, kind: kind, imp: imp, date: date, done: done, doneAt: done ? (t.doneAt || Date.now()) : null, blk: blk, note: $("mNote").value.trim(), subs: subs }));
+      const est = +$("mE").value || null, cat = $("mC").value;
+      App.w(S.store.update("tasks", id, { title: title, cat: cat, kind: kind, imp: imp, date: date, done: done, doneAt: done ? (t.doneAt || Date.now()) : null, blk: blk, note: $("mNote").value.trim(), subs: subs, est: est }));
       App.closeModal();
+      if (placeAfter) placeTask(Object.assign({}, t, { title: title, cat: cat, date: date, est: est, blk: blk }));
     });
+    let placeAfter = false;
+    if ($("mPlace")) $("mPlace").onclick = () => { placeAfter = true; $("mForm").onsubmit({ preventDefault() {} }); placeAfter = false; };   /* save, then place */
     $("mNoDate").onclick = () => { $("mD").value = ""; };
     const addSub = () => {
       if ($("mSubs").children.length >= 20) { App.mErr("En fazla 20 alt görev."); return; }
@@ -261,6 +286,7 @@
   Object.assign(App, {
     allTasks,
     renderTasks,
+    placeTask,
     renderHabits,
     renderNote,
     renderAll,

@@ -19,6 +19,7 @@ and can be added to the iPhone home screen like a native app.
 - **Polish:** category icons and durations on timeline blocks, a progress fill on the block in progress, a progress ring and a greeting next to the date, tick / modal / view transitions (all off with reduced motion).
 - **Today strip:** above today's timeline, "Şimdi" (block in progress, time left) or "Sıradaki" (next block, time until it), the day's task count and the next exam / deadline. The block in progress is outlined and the now line shows the time.
 - **Swipe on a phone:** right = done, left = move to tomorrow (on a mouse the same actions are the row buttons, now always faintly visible).
+- **Duration estimates:** a task can carry an estimate (15 min … 4 h). The day's load (estimates of its open tasks against the free time left) sits next to the free-gap hint and turns red when it does not fit. "Boş aralığa yerleştir" in the task window puts the task as a block in the first free gap that fits; dragging a task onto the timeline also makes the block as long as its estimate.
 - **Overdue tasks:** a bar on today moves every overdue task to today or to tomorrow in one tap, with one undo.
 - **Deep focus:** the running focus timer as a full-screen view — a big ring and countdown, the task, a few buttons, nothing else. Start it from the focus pop-over ("Derin odak"), the ⤢ button on the small timer, or the `D` key. `Esc` shrinks it (the timer keeps running), `Space` pauses; the page goes full screen and the screen stays awake where the browser allows it.
 - **Reminders** (Settings → Hatırlatmalar…): a class / block is announced a few minutes before it starts; exams and deadlines the morning of the day (08:00) and the evening before (20:00). Works while the app (or its tab) is open: it checks every ~30 s and uses a system notification when permitted, otherwise an in-app message. The choice is per device.
@@ -92,7 +93,7 @@ service cloud.firestore {
 
 | Collection | Document | Fields |
 |---|---|---|
-| `tasks` | random id | title, cat, kind, imp (starred), date (YYYY-MM-DD or null), done, doneAt, createdAt, blk (linked block id, "-" = none), note, subs [{t, d}] |
+| `tasks` | random id | title, cat, kind, imp (starred), date (YYYY-MM-DD or null), done, doneAt, createdAt, blk (linked block id, "-" = none), est (estimated minutes or null), note, subs [{t, d}] |
 | `days` | date | date, blocks [{id, s, e, t, c, loc}] (s/e = minutes from midnight), note, skip [weekly block ids skipped that day] |
 | `recurring` | random id | t, c, loc, s, e, dow [1=Mon … 7=Sun], from, until, createdAt |<br>recurring tasks use the same collection with `task: true`: title, cat, kind, dow, from, until, doneOn {date: ts}, skip [dates], createdAt
 | `habits` | random id | name, target (7 = daily), order, createdAt |

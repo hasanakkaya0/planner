@@ -96,6 +96,14 @@ eq("free gap: the longest of several, within 07-24", GD.bestFreeSlot([{ s: 540, 
 eq("free gap: today starts at the next quarter hour", GD.bestFreeSlot([], 7, 24, 9 * 60 + 7), { s: 555, e: 1440 });
 eq("free gap: nothing left after the end of the day range, or when gaps are under an hour", [GD.bestFreeSlot([], 7, 22, 22 * 60 + 5), GD.bestFreeSlot([{ s: 450, e: 1390 }], 7, 24, null)], [null, null]);
 eq("free gap: 06-22 counts the early hours too, and picks the longest (here the afternoon)", [GD.bestFreeSlot([{ s: 600, e: 660 }], 6, 22, null), GD.bestFreeSlot([{ s: 480, e: 1200 }], 6, 22, null)], [{ s: 660, e: 1320 }, { s: 360, e: 480 }]);
+/* place a task in the first free gap that fits its estimate; a day's load */
+const BUSY = [{ s: 540, e: 600 }, { s: 630, e: 720 }];   /* 09-10, 10:30-12 */
+eq("first fit: a 30-minute task goes in the 10:00-10:30 gap, a 45-minute one after 12:00", [GD.firstFreeSlot(BUSY, 9, 22, null, 30), GD.firstFreeSlot(BUSY, 9, 22, null, 45)], [{ s: 600, e: 630 }, { s: 720, e: 765 }]);
+eq("first fit: from now on today (rounded up to the quarter), before the day range starts it waits", [GD.firstFreeSlot(BUSY, 9, 22, 12 * 60 + 5, 60), GD.firstFreeSlot([], 9, 22, 7 * 60, 60)], [{ s: 735, e: 795 }, { s: 540, e: 600 }]);
+eq("first fit: nothing when it does not fit before the end of the day range, or without a length", [GD.firstFreeSlot([], 9, 22, 21 * 60 + 10, 60), GD.firstFreeSlot(BUSY, 9, 22, null, 0)], [null, null]);
+const LT = [{ est: 60 }, { est: 90, done: true }, { est: "30" }, { title: "no estimate" }, { est: 45, blk: "b1" }, { est: 0 }, { est: 15, blk: "-" }];
+eq("day load: open tasks with an estimate against the free time (one placed in a block is left out)", GD.dayLoad(LT, BUSY, 9, 13, null), { est: 105, count: 3, free: 90, over: true });
+eq("day load: on today only the time from now counts", GD.dayLoad(LT.slice(0, 4), BUSY, 9, 13, 12 * 60 + 20), { est: 90, count: 2, free: 30, over: true });
 /* grades: the numbers of the metugpa.com worked example (2.65 / 62 credits, three new courses and a retake) */
 const GR = { base: { cgpa: 2.65, credits: 62 }, terms: [{ courses: [
   { credit: 3, grade: "AA" }, { credit: 3, grade: "BB" }, { credit: 3, grade: "CB" }, { credit: 3, grade: "BA", old: "FF" }] }] };

@@ -140,11 +140,29 @@
 
   /* The longest free gap (>= min minutes) of a day, inside the chosen day range [dayStart, dayEnd] (hours).
      nowMin (minutes since midnight) is given for today: nothing earlier than now (rounded up to 15 min) counts. */
+  function freeFrom(dayStart, nowMin) { var from = dayStart * 60; return nowMin != null ? Math.max(from, Math.ceil(nowMin / 15) * 15) : from; }
   function bestFreeSlot(blocks, dayStart, dayEnd, nowMin, min) {
-    var from = dayStart * 60;
-    if (nowMin != null) from = Math.max(from, Math.ceil(nowMin / 15) * 15);
+    var from = freeFrom(dayStart, nowMin);
     var slots = freeSlots(blocks, from, dayEnd * 60, min == null ? 60 : min);
     return slots.reduce(function (best, x) { return !best || x.e - x.s > best.e - best.s ? x : best; }, null);
+  }
+
+  /* The earliest free gap that fits `len` minutes (same day range and "now" rule as bestFreeSlot) → {s, e: s + len} or null */
+  function firstFreeSlot(blocks, dayStart, dayEnd, nowMin, len) {
+    if (!(len > 0)) return null;
+    var slot = freeSlots(blocks, freeFrom(dayStart, nowMin), dayEnd * 60, len)[0];
+    return slot ? { s: slot.s, e: slot.s + len } : null;
+  }
+  /* Duration estimates a task can carry (minutes) */
+  var EST_MINUTES = [15, 30, 45, 60, 90, 120, 180, 240];
+  /* A day's load: the estimated minutes of its open tasks against the free time left in the day range.
+     A task linked to a block (blk) is left out: its time is already in the plan as that block.
+     → {est, count: open tasks with an estimate, free, over: est > free} */
+  function dayLoad(tasks, blocks, dayStart, dayEnd, nowMin) {
+    var est = 0, count = 0;
+    (tasks || []).forEach(function (t) { if (!t.done && +t.est > 0 && !(t.blk && t.blk !== "-")) { est += +t.est; count++; } });
+    var free = freeSlots(blocks || [], freeFrom(dayStart, nowMin), dayEnd * 60, 1).reduce(function (n, x) { return n + x.e - x.s; }, 0);
+    return { est: est, count: count, free: free, over: est > free };
   }
 
   function plannedMinutes(blocks) {
@@ -753,7 +771,7 @@
     weekDays: weekDays, monthStart: monthStart, addMonths: addMonths, monthGrid: monthGrid, isoWeek: isoWeek, weekLabel: weekLabel,
     daySummary: daySummary,
     toMin: toMin, fmtMin: fmtMin, durText: durText, blockError: blockError,
-    recurringOn: recurringOn, blocksForDay: blocksForDay, lanes: lanes, freeSlots: freeSlots, bestFreeSlot: bestFreeSlot, plannedMinutes: plannedMinutes,
+    recurringOn: recurringOn, blocksForDay: blocksForDay, lanes: lanes, freeSlots: freeSlots, bestFreeSlot: bestFreeSlot, firstFreeSlot: firstFreeSlot, dayLoad: dayLoad, EST_MINUTES: EST_MINUTES, plannedMinutes: plannedMinutes,
     visibleTasks: visibleTasks, fitsScreen: fitsScreen, fitHourHeight: fitHourHeight, gpaStats: gpaStats, retakeGains: retakeGains, neededAverage: neededAverage, honorOf: honorOf, letterFor: letterFor, round2: round2, gradePoint: gradePoint, GRADE_LETTERS: GRADE_LETTERS, GRADE_OTHER: GRADE_OTHER, greeting: greeting, dayProgress: dayProgress, catIcon: catIcon, nextUp: nextUp, dueReminders: dueReminders, activeSeries: activeSeries, oldDoneTasks: oldDoneTasks, statsRange: statsRange, subProgress: subProgress, expandRecurringTasks: expandRecurringTasks, parseVirtualId: parseVirtualId, statusFilter: statusFilter, searchTasks: searchTasks, overdue: overdue, upcoming: upcoming, openCountByDay: openCountByDay, untilText: untilText,
     doneOn: doneOn, streak: streak, weekCount: weekCount, weekStreak: weekStreak, habitProgress: habitProgress,
     normalizeBackup: normalizeBackup,

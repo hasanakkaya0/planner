@@ -182,6 +182,9 @@
       const n = new Date();
       const best = GD.bestFreeSlot(blocks, GD.DAY_START, GD.DAY_END, S.sel === S.TODAY ? n.getHours() * 60 + n.getMinutes() : null, 60);
       if (best) hint = "en uzun boş aralık <b>" + GD.fmtMin(best.s) + "–" + GD.fmtMin(best.e) + "</b> (" + GD.durText(best.e - best.s) + ")";
+      /* the day's load: estimated minutes of its open tasks against the free time left */
+      const load = GD.dayLoad(GD.visibleTasks(App.allTasks(), S.sel, S.TODAY).map((x) => x.t), blocks, GD.DAY_START, GD.DAY_END, S.sel === S.TODAY ? n.getHours() * 60 + n.getMinutes() : null);
+      if (load.count) hint += (hint ? " · " : "") + '<span class="load' + (load.over ? " over" : "") + '">görevler <b>' + GD.durText(load.est) + "</b> / boş " + GD.durText(load.free) + (load.over ? " · sığmıyor" : "") + "</span>";
     }
     $("freeHint").innerHTML = hint;
     $("freeHint").hidden = !hint;
@@ -415,6 +418,7 @@
     renderHead,
     renderWeek,
     renderTL,
+    renderFreeHint,
     keyRow,
     renderUpcoming,
     subDay,

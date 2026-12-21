@@ -128,6 +128,28 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   $("tTitle").value = "yarım kalan"; $("tTitle").focus();
   eq("so does a focused text field with text in it", newVer(), "offered");
   $("tTitle").value = ""; $("tTitle").blur(); $("newVer").hidden = true;
+  /* duration estimate: set in the task window, shown on the row and in the day's load; "Boş aralığa yerleştir" */
+  $("tTitle").value = "Tahminli iş"; $("tAdd").click(); await wait(120);
+  const estId = w.eval('S.tasks.find(t => t.title === "Tahminli iş").id');
+  w.eval('App.openTaskModal("' + estId + '")'); await wait(60);
+  $("mE").value = "45";
+  $("mForm").dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true })); await wait(150);
+  const estRow = () => [...$("taskList").querySelectorAll("li.task")].find((l) => l.textContent.includes("Tahminli iş"));
+  eq("the estimate is stored and shown on the row", [w.eval('S.tasks.find(t => t.id === "' + estId + '").est'), estRow().textContent.includes("~45 dk")], [45, true]);
+  eq("the day's load counts it next to the free-gap hint", $("freeHint").textContent.includes("görevler 45 dk"), true);
+  /* place it on tomorrow (no clock dependence): the first gap from the start of the day range, 45 minutes long */
+  const tom = w.eval("GD.addDays(S.TODAY, 1)");
+  w.eval('S.store.update("tasks", "' + estId + '", { date: GD.addDays(S.TODAY, 1) })'); await wait(80);
+  const tomBlocks = () => w.eval('S.store.getDoc("days", "' + tom + '")').then((doc) => (doc && doc.blocks) || []);
+  const before = (await tomBlocks()).length;
+  w.eval('App.openTaskModal("' + estId + '")'); await wait(60);
+  $("mPlace").click(); await wait(250);
+  const placed = (await tomBlocks()).find((b) => b.t === "Tahminli iş");
+  eq("'Boş aralığa yerleştir' saves and puts a 45-minute block in tomorrow's first free gap", [!!placed, placed ? placed.e - placed.s : 0, $("modalBg").hidden], [true, 45, true]);
+  eq("the task is linked to that block", w.eval('S.tasks.find(t => t.id === "' + estId + '").blk') === (placed && placed.id), true);
+  d.querySelector("#toast button").click(); await wait(200);
+  eq("undo removes the block and the link", [(await tomBlocks()).length, w.eval('S.tasks.find(t => t.id === "' + estId + '").blk || null')], [before, null]);
+  w.eval('S.store.del("tasks", "' + estId + '")'); await wait(80);
 
   /* black theme */
   $("setBtn").click(); await wait(60);
