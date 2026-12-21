@@ -10,6 +10,12 @@
   /* newest first */
   const NEWS = [
     {
+      id: "2026-12-22b", date: "22 Aralık 2026", title: "Telefonda alt menü",
+      items: [
+        { t: "Telefonda alt menü", d: "Program, Görevler ve Rutinler sekmeleri artık ekranın altında, başparmağının yetiştiği yerde. Yazı yazarken klavyeye yer açmak için gizlenir.", w: "Telefonda, gün görünümü" }
+      ]
+    },
+    {
       id: "2026-12-22", date: "22 Aralık 2026", title: "Hata kaydı",
       items: [
         { t: "Hata kaydı", d: "Bir şey ters giderse uygulama hatayı bu cihazda not eder. Sorunu bildirirken “Kopyala”ya basıp metni yapıştırman yeter; sürüm, tarayıcı ve ekran bilgisi de içinde olur.", w: "Ayarlar → Hata kaydı" }

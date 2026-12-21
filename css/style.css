@@ -1345,3 +1345,17 @@ body.fit .foot{padding-block:4px 6px}
 
 /* error log window */
 .errlog{width:100%;font-family:var(--f-mono);font-size:calc(11.5px * var(--fs,1));line-height:1.5;white-space:pre;overflow:auto;resize:vertical}
+
+/* phone: the Program / Görevler / Rutinler tabs sit at the bottom of the screen, within thumb reach (day view only).
+   --bnav is the bar's height; what floats at the bottom (toast, focus card) and the footer keep clear of it.
+   While a text field has the focus (the keyboard is up) the bar steps aside. */
+@media (max-width:880px){
+  body[data-view="day"]{--bnav:58px}
+  body[data-view="day"] .tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;height:calc(var(--bnav) + env(safe-area-inset-bottom,0px));box-sizing:border-box;align-items:flex-start;
+    padding:8px max(12px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(12px,env(safe-area-inset-left,0px));background:var(--top);border-top:1px solid var(--rule)}
+  body[data-view="day"] .tab{min-height:42px}
+  body[data-view="day"]:has(input:not([type=checkbox]):not([type=radio]):focus,textarea:focus) .tabs{display:none}
+  body[data-view="day"] .foot{padding-bottom:calc(18px + var(--bnav) + env(safe-area-inset-bottom,0px))}
+  body[data-view="day"] .toast{bottom:calc(14px + var(--bnav) + env(safe-area-inset-bottom,0px))}
+  body[data-view="day"] .focus{bottom:calc(12px + var(--bnav) + env(safe-area-inset-bottom,0px))}
+}
