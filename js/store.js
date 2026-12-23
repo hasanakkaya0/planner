@@ -11,6 +11,7 @@
                            plain fields and merges the arrays (removes entries equal to `remove`, adds `add` entries that
                            are not there). Creates the document when missing. Firestore does the array part on the server
                            (arrayRemove / arrayUnion), so two devices writing the same document keep both changes.
+                           maps: {field: {set: {key: value}, del: [key]}} does the same for single keys of a map field.
      dump()                → Promise<{col: {id: fields}}>
      bulk(data)            → Promise   (restore from backup; documents with the same id are overwritten) */
 (function (root) {
@@ -37,13 +38,19 @@
   }
   /* patchDoc in plain JS: the same result Firestore gives (see the interface above) */
   function applyPatch(doc, patch) {
-    var out = JSON.parse(JSON.stringify(doc || {})), arrays = patch.arrays || {};
-    Object.keys(patch).forEach(function (k) { if (k !== "arrays") out[k] = JSON.parse(JSON.stringify(patch[k])); });
+    var out = JSON.parse(JSON.stringify(doc || {})), arrays = patch.arrays || {}, maps = patch.maps || {};
+    Object.keys(patch).forEach(function (k) { if (k !== "arrays" && k !== "maps") out[k] = JSON.parse(JSON.stringify(patch[k])); });
     Object.keys(arrays).forEach(function (f) {
       var a = arrays[f], rem = (a.remove || []).map(stableJson);
       var cur = (Array.isArray(out[f]) ? out[f] : []).filter(function (x) { return rem.indexOf(stableJson(x)) < 0; });
       (a.add || []).forEach(function (x) { var sx = stableJson(x); if (!cur.some(function (y) { return stableJson(y) === sx; })) cur.push(JSON.parse(JSON.stringify(x))); });
       out[f] = cur;
+    });
+    Object.keys(maps).forEach(function (f) {
+      var m = out[f] && typeof out[f] === "object" && !Array.isArray(out[f]) ? out[f] : {};
+      Object.keys(maps[f].set || {}).forEach(function (k) { m[k] = maps[f].set[k]; });
+      (maps[f].del || []).forEach(function (k) { delete m[k]; });
+      out[f] = m;
     });
     return out;
   }
@@ -60,6 +67,7 @@
       var c = db.collection(pre + col), o = QUERY[col];
       return o ? c.orderBy(o.order[0], o.order[1]).limit(o.limit) : c;
     }
+    var queue = {};   /* document path → the last patchDoc on it (see there) */
     function track(p) {
       api.pending++; if (api.onPending) api.onPending(api.pending);
       var done = function () { api.pending--; if (api.onPending) api.onPending(api.pending); };
@@ -94,19 +102,29 @@
       update: function (col, id, patch) { return track(db.doc(pre + col + "/" + id).update(patch)); },
       del: function (col, id) { return track(db.doc(pre + col + "/" + id).delete()); },
       patchDoc: function (col, id, patch) {
-        var ref = db.doc(pre + col + "/" + id), arrays = patch.arrays || {};
+        var ref = db.doc(pre + col + "/" + id), arrays = patch.arrays || {}, maps = patch.maps || {};
         var fs = root.firebase && root.firebase.firestore, FV = fs && fs.FieldValue;
         if (FV && FV.arrayUnion && FV.arrayRemove && typeof db.batch === "function") {
           /* Firestore: one batch (queued while offline) — the plain fields, then the removals, then the additions */
           var b = db.batch(), plain = {};
-          Object.keys(patch).forEach(function (k) { if (k !== "arrays") plain[k] = patch[k]; });
+          Object.keys(patch).forEach(function (k) { if (k !== "arrays" && k !== "maps") plain[k] = patch[k]; });
+          /* a merge write touches only the keys it names; a map without keys would replace the whole field: leave it out */
+          Object.keys(maps).forEach(function (f) {
+            var m = Object.assign({}, maps[f].set);
+            (maps[f].del || []).forEach(function (k) { m[k] = FV.delete(); });
+            if (Object.keys(m).length) plain[f] = m;
+          });
           b.set(ref, plain, { merge: true });
           Object.keys(arrays).forEach(function (f) { var o = {}; if ((arrays[f].remove || []).length) { o[f] = FV.arrayRemove.apply(FV, arrays[f].remove); b.set(ref, o, { merge: true }); } });
           Object.keys(arrays).forEach(function (f) { var o = {}; if ((arrays[f].add || []).length) { o[f] = FV.arrayUnion.apply(FV, arrays[f].add); b.set(ref, o, { merge: true }); } });
           return track(b.commit());
         }
-        /* a database without array operations (claude.ai): read the latest version, merge here, write it */
-        return track(ref.get().then(function (d) { return ref.set(applyPatch(d.exists ? d.data() : null, patch)); }));
+        /* a database without array operations (claude.ai): read the latest version, merge here, write it. One at a
+           time per document: two quick ticks must not both start from the same version. */
+        var path = col + "/" + id, run = function () { return ref.get().then(function (d) { return ref.set(applyPatch(d.exists ? d.data() : null, patch)); }); };
+        var p = (queue[path] || Promise.resolve()).then(run, run);
+        queue[path] = p;
+        return track(p);
       },
       dump: function () {
         var out = {};

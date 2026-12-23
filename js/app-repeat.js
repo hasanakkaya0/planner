@@ -7,22 +7,24 @@
   const repOf = (rid) => S.rtasks.find((r) => r.id === rid);
   const rawRep = (r) => ({ task: true, title: r.title, cat: r.cat, kind: r.kind, dow: r.dow, from: r.from || null, until: r.until || null, doneOn: r.doneOn || {}, skip: r.skip || [], createdAt: r.createdAt || 0 });
 
+  /* Changes to an existing series are written as changes (patchDoc), never as the whole document: a day ticked on the
+     phone and another one on the computer, both offline, are kept. If the series was deleted elsewhere meanwhile, the
+     patch leaves a fragment without createdAt, which the live list does not return: the deletion wins. */
+  const patchRep = (id, patch) => App.w(S.store.patchDoc("recurring", id, patch));
+
   /* tick / untick one day of a series */
   function toggleRep(id) {
     const v = GD.parseVirtualId(id), r = v && repOf(v.rid);
     if (!r || !App.guard()) return;
-    const doneOn = Object.assign({}, r.doneOn);
-    if (doneOn[v.date]) delete doneOn[v.date]; else doneOn[v.date] = Date.now();
-    App.w(S.store.set("recurring", r.id, Object.assign(rawRep(r), { doneOn: doneOn })));
+    patchRep(r.id, { maps: { doneOn: r.doneOn && r.doneOn[v.date] ? { del: [v.date] } : { set: { [v.date]: Date.now() } } } });
   }
 
   /* drop one day of a series */
   function skipRep(id) {
     const v = GD.parseVirtualId(id), r = v && repOf(v.rid);
     if (!r || !App.guard()) return;
-    const old = rawRep(r);
-    App.w(S.store.set("recurring", r.id, Object.assign(rawRep(r), { skip: (r.skip || []).concat(v.date) })));
-    App.toast("Bu günkü tekrar atlandı", () => App.w(S.store.set("recurring", r.id, old)));
+    patchRep(r.id, { arrays: { skip: { remove: [], add: [v.date] } } });
+    App.toast("Bu günkü tekrar atlandı", () => patchRep(r.id, { arrays: { skip: { remove: [v.date], add: [] } } }));
   }
 
   function deleteSeries(r) {
@@ -54,9 +56,9 @@
       if (!GD.isKey(from)) { App.mErr("Başlangıç tarihi seç."); return; }
       if (until && (!GD.isKey(until) || until < from)) { App.mErr("Bitiş, başlangıçtan önce olamaz."); return; }
       if (!App.guard()) return;
-      const doc = Object.assign(r ? rawRep(r) : { doneOn: {}, skip: [], createdAt: Date.now() },
-        { task: true, title: title, cat: $("mC").value, kind: $("mK").value, dow: dow, from: from, until: until });
-      App.w(S.store.set("recurring", r ? r.id : uid(), doc));
+      const f = { title: title, cat: $("mC").value, kind: $("mK").value, dow: dow, from: from, until: until };
+      if (r) patchRep(r.id, f);
+      else App.w(S.store.set("recurring", uid(), Object.assign({ task: true, doneOn: {}, skip: [], createdAt: Date.now() }, f)));
       if (!r) { $("tTitle").value = ""; App.toast("Tekrarlayan görev eklendi"); }
       App.closeModal();
     });
@@ -67,9 +69,9 @@
         const until = GD.addDays(date, -1);
         App.closeModal();
         if (r.from && until < r.from) { deleteSeries(r); return; }   /* nothing left of the series */
-        const old = rawRep(r);
-        App.w(S.store.set("recurring", r.id, Object.assign(rawRep(r), { until: until })));
-        App.toast("Seri " + App.fmtShort(date) + " gününden itibaren bitti", () => App.w(S.store.set("recurring", r.id, old)));
+        const old = r.until || null;
+        patchRep(r.id, { until: until });
+        App.toast("Seri " + App.fmtShort(date) + " gününden itibaren bitti", () => patchRep(r.id, { until: old }));
       };
     }
     if (r) App.armed($("mDel"), () => { if (!App.guard()) return; App.closeModal(); deleteSeries(r); });

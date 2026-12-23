@@ -504,6 +504,26 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   eq("'Bu gün yok' skips only that day", [w.eval("S.rtasks[0].skip.length"), !!repLi()], [1, false]);
   $("undoBtn").click(); await wait(100);
   eq("undo brings the occurrence back", [w.eval("S.rtasks[0].skip.length"), !!repLi()], [0, true]);
+  /* another device ticked and skipped other days, this one has not heard of it yet: its changes must not undo them */
+  w.eval('window.__rid = S.rtasks[0].id; window.__done0 = Object.keys(S.rtasks[0].doneOn).length');
+  const rep = () => w.eval('S.store.getDoc("recurring", window.__rid)');
+  const stale = async (act) => {
+    w.eval("window.__stale = JSON.parse(JSON.stringify(S.rtasks))");
+    await w.eval('S.store.patchDoc("recurring", window.__rid, { arrays: { skip: { remove: [], add: ["2026-01-06"] } }, maps: { doneOn: { set: { "2026-01-05": 1 } } } })');
+    w.eval("S.rtasks = window.__stale"); act(); await wait(80);
+    const x = await rep(); const ok = [!!x.doneOn["2026-01-05"], x.skip.includes("2026-01-06")];
+    await w.eval('S.store.patchDoc("recurring", window.__rid, { arrays: { skip: { remove: ["2026-01-06"], add: [] } }, maps: { doneOn: { del: ["2026-01-05"] } } })'); await wait(40);
+    return ok;
+  };
+  const occ0 = w.eval('"r:" + window.__rid + ":" + S.TODAY');
+  eq("recurring task: ticking keeps the other device's ticks and skips", await stale(() => w.eval('App.toggleRep("' + occ0 + '")')), [true, true]);
+  eq("... and it unticked only its own day", Object.keys((await rep()).doneOn).length, 0);
+  eq("skipping a day keeps them too", await stale(() => w.eval('App.skipRep("' + occ0 + '")')), [true, true]);
+  eq("so does undoing the skip", await stale(() => $("undoBtn").click()), [true, true]);
+  eq("and saving the edit window", await stale(() => { w.eval('App.openRepModal(window.__rid, S.TODAY)'); $("mT").value = "Tekrar işi 2"; $("mForm").dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true })); }), [true, true]);
+  const rd = await rep();
+  eq("the edit is stored, the rest of the series is intact", [rd.title, rd.task, rd.dow.length, rd.createdAt > 0, rd.skip], ["Tekrar işi 2", true, 1, true, []]);
+  await w.eval('S.store.patchDoc("recurring", window.__rid, { title: "Tekrar işi" })'); await wait(80);
   repLi().querySelector(".tx").click(); await wait(80);
   $("mDel").click(); $("mDel").click(); await wait(150);
   eq("deleting the series removes all occurrences", [w.eval("S.rtasks.length"), !!repLi()], [0, false]);
@@ -513,6 +533,16 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
 
   $("hTitle").value = "Test rutini"; $("hAdd").click(); await wait(100);
   eq("habit added", $("habitList").textContent.includes("Test rutini"), true);
+  /* the same for habits: another one was ticked elsewhere and this device does not know yet */
+  const hid = w.eval('S.habits.find(h => h.name === "Test rutini").id'), log = () => w.eval('S.store.getDoc("habitlog", S.TODAY)').then((x) => x.done);
+  w.eval("window.__logs = S.logs");
+  await w.eval('S.store.patchDoc("habitlog", S.TODAY, { date: S.TODAY, maps: { done: { set: { baska: true } } } })');
+  w.eval('S.logs = window.__logs; App.toggleHabit("' + hid + '")'); await wait(80);
+  const l1 = await log();
+  w.eval('App.toggleHabit("' + hid + '")'); await wait(80);
+  const l2 = await log();
+  eq("habit: ticking and unticking keep the other device's tick", [!!l1[hid], !!l1.baska, !!l2[hid], !!l2.baska], [true, true, false, true]);
+  await w.eval('S.store.patchDoc("habitlog", S.TODAY, { date: S.TODAY, maps: { done: { del: ["baska"] } } })'); await wait(40);
 
   const qa = $("qa"); qa.value = "yarın 14:00-15:00 Matematik @MM-101 #ders"; qa.dispatchEvent(new w.Event("input", { bubbles: true }));
   eq("quick-add preview shown", $("qaPrev").hidden, false);

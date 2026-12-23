@@ -257,7 +257,8 @@
     S.logs = Object.assign({}, S.logs); S.logs[k] = cur;
     renderHabits(); App.renderHead();
     if (S.view !== "day") App.renderRange();
-    App.w(S.store.set("habitlog", k, { date: k, done: cur }));
+    /* only this habit's key: ticks made on another device the same day stay */
+    App.w(S.store.patchDoc("habitlog", k, { date: k, maps: { done: cur[id] ? { set: { [id]: true } } : { del: [id] } } }));
   }
   function openHabitModal(id) {
     const h = S.habits.find((x) => x.id === id); if (!h) return;

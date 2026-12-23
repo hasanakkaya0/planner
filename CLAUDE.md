@@ -86,6 +86,8 @@ Rules that hold everywhere:
   `arrayRemove` / `arrayUnion`, merged on the server), so two devices editing the same day offline keep both changes.
   Anything that reads a day from the store must record it in `S.dayRaw`. Readers use `GD.dedupeBlocks` (a block edited
   on two devices at once can be stored twice; the next save removes the extra copy).
+- **Habit ticks and changes to a recurring task are written as changes too**: `patchDoc` with `maps` for single keys of a
+  map field (`habitlog.done`, `doneOn`) and `arrays` for `skip`. Never `set` those documents whole after they exist.
 - **A write that another step follows goes through `App.sent(...)`.** A Firestore write settles only when the server has
   it: offline, `await S.store.set(...)` never continues and the rest is lost. `App.mutateDay` / `saveDay` already do this.
 - **Unsaved changes:** a window can set `S.modalDirty = () => bool` after `openModal`; closing by hand (`App.askClose`)
@@ -174,7 +176,7 @@ paths it drives; a typo in a rarely used branch can still slip through, so drive
 
 Be honest about this in every summary until someone does it:
 
-- **The day-document merge against real Firestore** (`patchDoc` with `arrayUnion` / `arrayRemove`, offline then
+- **The `patchDoc` merges against real Firestore** (days, habit ticks, recurring tasks: `arrayUnion` / `arrayRemove`, single map keys, offline then
   back online). It was tested against a fake Firestore that imitates those operations, not the real one.
 - **The signed-in Firebase build.** Everything was exercised in local-storage mode, in jsdom and against a fake
   Firestore. Real sign-in, real sync between two devices, offline writes catching up, and the "pending writes"

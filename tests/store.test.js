@@ -107,7 +107,11 @@ function fakeDb(data, opts) {
         const x = v[k];
         if (x && x.__fv === "union") { const a = (cur[k] || []).slice(); x.a.forEach((e) => { if (!a.some((y) => same(y, e))) a.push(e); }); cur[k] = a; }
         else if (x && x.__fv === "remove") cur[k] = (cur[k] || []).filter((y) => !x.a.some((e) => same(y, e)));
-        else cur[k] = x;
+        else if (opts && opts.merge && x && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length) {
+          /* a merge write names single keys of a map; an empty map replaces the field (as in Firestore) */
+          cur[k] = Object.assign({}, cur[k]);
+          Object.keys(x).forEach((m) => { if (x[m] && x[m].__fv === "delete") delete cur[k][m]; else cur[k][m] = x[m]; });
+        } else cur[k] = x;
       });
       docs[path] = cur;
     };
@@ -115,7 +119,7 @@ function fakeDb(data, opts) {
     const db = { doc: ref, collection: () => ({}), batch: () => { const ops = []; return { set: (r, v, o) => ops.push([r, v, o]), commit: () => { log.push(["batch", ops.map((x) => Object.keys(x[1]).join("+") + (x[2] && x[2].merge ? "/merge" : ""))]); ops.forEach(([r, v, o]) => applyOne(r.path, v, o)); return Promise.resolve(); } }; } };
     return { db, docs, log };
   }
-  globalThis.firebase = { firestore: { FieldValue: { arrayUnion: (...a) => ({ __fv: "union", a }), arrayRemove: (...a) => ({ __fv: "remove", a }) } } };
+  globalThis.firebase = { firestore: { FieldValue: { arrayUnion: (...a) => ({ __fv: "union", a }), arrayRemove: (...a) => ({ __fv: "remove", a }), delete: () => ({ __fv: "delete" }) } } };
   const fs1 = fsLike(), F = GDStore.cloudStore(fs1.db, "users/u/");
   const B1 = { id: "b1", s: 540, e: 600, t: "MATH", c: "ders" }, B2 = { id: "b2", s: 660, e: 720, t: "STAT", c: "ders" }, B3 = { id: "b3", s: 900, e: 960, t: "Spor", c: "kisisel" };
   fs1.docs["users/u/days/2026-12-22"] = { date: "2026-12-22", blocks: [B1], note: "sabah", skip: [] };
@@ -125,12 +129,22 @@ function fakeDb(data, opts) {
   const d1 = fs1.docs["users/u/days/2026-12-22"];
   eq("Firestore: both devices' blocks are kept, the edit replaced the old block, the note was not touched", [d1.blocks.map((b) => b.id + ":" + b.e), d1.note], [["b3:960", "b1:630", "b2:720"], "sabah"]);
   eq("Firestore: one batch of merge writes (fields, then removals, then additions)", fs1.log[fs1.log.length - 1], ["batch", ["date/merge", "blocks/merge", "blocks/merge"]]);
+  /* single keys of a map (habit ticks, the ticked days of a recurring task) */
+  fs1.docs["users/u/habitlog/2026-12-22"] = { date: "2026-12-22", done: { spor: true } };
+  const tick = (St, m) => St.patchDoc("habitlog", "2026-12-22", { date: "2026-12-22", maps: { done: m } });
+  await tick(F, { set: { kitap: true } }); await tick(F, { set: { ders: true } }); await tick(F, { del: ["spor"] });
+  eq("Firestore: ticks from two devices are all kept, an untick removes only its own key", fs1.docs["users/u/habitlog/2026-12-22"], { date: "2026-12-22", done: { kitap: true, ders: true } });
+  await tick(F, { set: {}, del: [] });
+  eq("Firestore: a patch without keys does not empty the map", Object.keys(fs1.docs["users/u/habitlog/2026-12-22"].done), ["kitap", "ders"]);
   /* 7) a database without array operations (claude.ai): read the latest, merge, write */
   delete globalThis.firebase;
   const fs2 = fsLike(), A = GDStore.cloudStore(fs2.db, "");
   fs2.docs["days/2026-12-22"] = { date: "2026-12-22", blocks: [B1, B3], note: "x", skip: [] };
   await A.patchDoc("days", "2026-12-22", { date: "2026-12-22", note: "y", arrays: { blocks: { remove: [], add: [B2] }, skip: { remove: [], add: ["r1"] } } });
   eq("without array operations: the latest version is read and merged", [fs2.docs["days/2026-12-22"].blocks.map((b) => b.id), fs2.docs["days/2026-12-22"].note, fs2.docs["days/2026-12-22"].skip], [["b1", "b3", "b2"], "y", ["r1"]]);
+  fs2.docs["habitlog/2026-12-22"] = { date: "2026-12-22", done: { spor: true } };
+  await Promise.all([tick(A, { set: { kitap: true } }), tick(A, { set: { ders: true } }), tick(A, { del: ["spor"] })]);
+  eq("without array operations: quick ticks do not overwrite each other", fs2.docs["habitlog/2026-12-22"].done, { kitap: true, ders: true });
   /* 8) the local store does the same, and creates a missing document */
   const L = GDStore.localStore();
   await L.patchDoc("days", "2026-12-23", { date: "2026-12-23", note: "", arrays: { blocks: { remove: [B1], add: [B2] } } });
