@@ -9,7 +9,12 @@
     var c = root.PLANNER_FIREBASE;
     /* opened as a local file (file://): keep using this browser's data, as before */
     if (root.location && root.location.protocol === "file:") return false;
-    return !!(c && c.apiKey && c.projectId && root.firebase && root.firebase.initializeApp);
+    return !!(c && c.apiKey && c.projectId);
+  }
+  /* the library comes from another server: a blocker, a school network or a missing cache can keep any part of it away */
+  function libraryLoaded() {
+    var f = root.firebase;
+    return !!(f && f.initializeApp && f.auth && f.firestore);
   }
 
   var ERR = {
@@ -26,13 +31,35 @@
   };
   function msg(e) { return (e && ERR[e.code]) || (e && e.message) || "Bir şeyler ters gitti."; }
 
+  var BRAND = '<div class="auth-brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="alg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6cf6"/><stop offset="1" stop-color="#4a8af0"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#alg)"/><rect x="7.5" y="9.5" width="17" height="15.5" rx="3.2" fill="#fff"/><path d="M7.5 14.2h17" stroke="#c9c2fb" stroke-width="1.4"/><path d="M12 6.8v4.6M20 6.8v4.6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12.4 19.6l2.5 2.4 4.8-4.8" fill="none" stroke="#5a4bd1" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Planner</b></div>';
+
+  /* Without the library the account's data cannot be read. Opening on this browser's own (empty) storage would look like
+     lost data, and what is typed there would never sync: say so and offer to try again. Never settles. */
+  function noLibraryScreen(reload) {
+    var el = document.createElement("div"), off = root.navigator && root.navigator.onLine === false;
+    el.className = "auth-bg";
+    el.innerHTML =
+      '<div class="auth" id="noLib" role="alert">' + BRAND +
+        '<b class="auth-h">Bağlanılamadı</b>' +
+        '<p class="auth-sub">' + (off
+          ? "İnternet yok ve senkron için gereken dosyalar bu cihazda kayıtlı değil. Bağlantı gelince kendiliğinden yeniden dener."
+          : "Senkron için gereken dosyalar yüklenemedi. Bağlantın zayıf olabilir ya da bir reklam engelleyici veya bulunduğun ağ engelliyor olabilir.") + "</p>" +
+        '<p class="auth-sub">Hiçbir verin silinmedi. Bağlanınca kaldığın yerden devam edersin.</p>' +
+        '<button type="button" class="btn" id="noLibGo">Tekrar dene</button>' +
+      "</div>";
+    var sp = document.getElementById("splash"); if (sp) sp.remove();
+    document.body.appendChild(el);
+    el.querySelector("#noLibGo").onclick = reload;
+    root.addEventListener("online", reload);
+    return new Promise(function () {});
+  }
+
   function loginScreen(auth) {
     return new Promise(function (resolve) {
       var el = document.createElement("div");
       el.className = "auth-bg";
       el.innerHTML =
-        '<form class="auth" novalidate>' +
-          '<div class="auth-brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="alg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6cf6"/><stop offset="1" stop-color="#4a8af0"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#alg)"/><rect x="7.5" y="9.5" width="17" height="15.5" rx="3.2" fill="#fff"/><path d="M7.5 14.2h17" stroke="#c9c2fb" stroke-width="1.4"/><path d="M12 6.8v4.6M20 6.8v4.6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M12.4 19.6l2.5 2.4 4.8-4.8" fill="none" stroke="#5a4bd1" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Planner</b></div>' +
+        '<form class="auth" novalidate>' + BRAND +
           '<p class="auth-sub">Giriş yap; telefon ve bilgisayar aynı veriyi görür.</p>' +
           '<label class="field"><span>E-posta</span><input type="email" id="auE" autocomplete="username" inputmode="email" autocapitalize="off" required></label>' +
           '<label class="field"><span>Şifre</span><input type="password" id="auP" autocomplete="current-password" minlength="6" required></label>' +
@@ -70,7 +97,8 @@
   }
 
   var app = null;
-  function connect() {
+  function connect(reload) {
+    if (!libraryLoaded()) return noLibraryScreen(reload || function () { root.location.reload(); });
     if (!app) app = root.firebase.initializeApp(root.PLANNER_FIREBASE);
     var auth = root.firebase.auth(), db = root.firebase.firestore();
     try { db.settings({ ignoreUndefinedProperties: true, merge: true }); } catch (e) { /* already configured */ }

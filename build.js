@@ -43,6 +43,11 @@ if (!m) throw new Error("index.html is missing the BODY START / BODY END markers
   onDisk.forEach((f) => { if (!APP_FILES.includes(f)) problems.push(f + " exists but is not in APP_FILES (build.js)"); });
   inIndex.forEach((f) => { if (!inSw.includes(f)) problems.push(f + " is loaded by index.html but missing from SHELL in sw.js"); });
   ["css/style.css", "fonts/plus-jakarta-sans-latin.woff2", "fonts/plus-jakarta-sans-latin-ext.woff2", "manifest.webmanifest"].forEach((f) => { if (!inSw.includes(f)) problems.push(f + " is missing from SHELL in sw.js"); });
+  /* the Firebase files: the same addresses in index.html and in sw.js (LIBS), and the cache named after their version */
+  const libs = [...html.matchAll(/<script src="(https:\/\/www\.gstatic\.com\/firebasejs\/[^"]+)/g)].map((x) => x[1]), sw = R("sw.js");
+  const swVer = (sw.match(/planner-lib-([\d.]+)/) || [])[1], swBase = (sw.match(/firebasejs\/([\d.]+)\/firebase-" \+ n/) || [])[1];
+  const swNames = JSON.parse((sw.match(/const LIBS = (\[[^\]]*\])/) || ["", "[]"])[1]);
+  if (swVer !== swBase || JSON.stringify(libs) !== JSON.stringify(swNames.map((n) => "https://www.gstatic.com/firebasejs/" + swBase + "/firebase-" + n + "-compat.js"))) problems.push("the Firebase files of index.html and sw.js (LIB, LIBS) differ");
   if (problems.length) throw new Error("File lists disagree:\n  - " + problems.join("\n  - "));
 }
 /* the single-file build has no folders: the fonts are inlined into the CSS as data URIs */

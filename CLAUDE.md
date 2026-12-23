@@ -96,6 +96,9 @@ Rules that hold everywhere:
   `S.tasks` is only the stored ones. Occurrences are virtual: `id` = `r:<series>:<date>`, `virtual: true`; their
   completion lives in the series' `doneOn` map (`js/app-repeat.js`).
 - **The day range is a setting** (`GD.DAY_START`, `GD.DAY_END`, hours). Never hard-code 08:00 or 23:00.
+- **The Firebase library** has its version in three places: the `<script>` tags of `index.html`, `LIB` and `LIBS` in
+  `sw.js` (the build checks that they agree). When a Firebase config is set but the library is missing, the app shows
+  "Bağlanılamadı" (`js/sync.js`); it must never fall back to the local store, which looks like lost data.
 - **Undo instead of confirm** for single deletions (`App.toast(msg, undoFn)`); two-step `App.armed(btn, fn)` for
   things that cannot be undone.
 
@@ -152,6 +155,7 @@ saw an older id get only the newer entries, once per device. Keep it to what a u
 |---|---|
 | `tests/core.test.js` | `GD` pure logic, plus the local store. The numbers of real examples are pinned (e.g. the metugpa.com GPA example). |
 | `tests/store.test.js` | The cloud store against a fake Firestore: limits, full backup, batched restore, pending-write counter. |
+| `tests/offline.test.js` | Start-up when the Firebase library did not load (the "Bağlanılamadı" screen), and `sw.js` against fake caches: the library survives an update. |
 | `tests/colors.test.js` | Contrast of every colour pair, all themes and palettes. |
 | `tests/ui.test.js` | Loads `dist/planner.html` in jsdom (local-storage mode) and drives the app: adds tasks, opens every window, switches views, palettes… Fails on any script error. |
 
