@@ -96,6 +96,8 @@ Rules that hold everywhere:
   `S.tasks` is only the stored ones. Occurrences are virtual: `id` = `r:<series>:<date>`, `virtual: true`; their
   completion lives in the series' `doneOn` map (`js/app-repeat.js`).
 - **The day range is a setting** (`GD.DAY_START`, `GD.DAY_END`, hours). Never hard-code 08:00 or 23:00.
+- **One occurrence of a weekly block** is changed with `App.changeOnce` (`app-day.js`): the day skips the series and gets a
+  one-off block with the id `<series>-<date>`. Later changes to the series do not reach that block.
 - **The Firebase library** has its version in three places: the `<script>` tags of `index.html`, `LIB` and `LIBS` in
   `sw.js` (the build checks that they agree). When a Firebase config is set but the library is missing, the app shows
   "Bağlanılamadı" (`js/sync.js`); it must never fall back to the local store, which looks like lost data.

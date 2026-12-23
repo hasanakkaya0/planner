@@ -10,6 +10,12 @@
   /* newest first */
   const NEWS = [
     {
+      id: "2026-12-24", date: "24 Aralık 2026", title: "Dersi sadece bu hafta kaydır",
+      items: [
+        { t: "Dersi sadece bu hafta kaydır", d: "Haftalık bir dersi sürükleyince “Sadece bu hafta” mı “Tüm haftalar” mı diye sorar. Hafta görünümünde başka güne de taşıyabilirsin. Telefonda derse dokunup “Sadece bu hafta”yı işaretle.", w: "Gün ve hafta görünümü" }
+      ]
+    },
+    {
       id: "2026-12-23c", date: "23 Aralık 2026", title: "Telefonda daha az yer kaplayan üst kısım",
       items: [
         { t: "Telefonda daha az yer kaplayan üst kısım", d: "Program ve görevler ekranda daha yukarıda başlıyor. Görevler sekmesinde önce görevlerin, altında Yaklaşanlar var. Temayı Ayarlar’dan değiştirebilirsin.", w: "Telefonda" }

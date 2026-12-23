@@ -41,7 +41,7 @@
       const dur = d.e0 - d.s0;
       d.ns = Math.max(lo, Math.min(hi - dur, d.s0 + snapTo((e.clientY - d.y0) / hh * 60, 5)));
       d.ne = d.ns + dur;
-      if (d.mode === "week" && !d.rec) {
+      if (d.mode === "week") {
         const ci = d.g.cols.findIndex((c) => e.clientX >= c.r.left && e.clientX <= c.r.right);
         if (ci >= 0 && ci !== d.ci) { d.ci = ci; d.nk = d.g.cols[ci].k; d.g.cols[ci].el.appendChild(d.el); d.el.style.left = "2px"; d.el.style.width = "calc(100% - 4px)"; }
       }
@@ -78,15 +78,36 @@
     if (d.ns === d.s0 && d.ne === d.e0 && d.nk === d.k) { App.renderAll(); return; }
     commitDrag(d);
   }
+  /* a weekly block was dragged: only this one, or every week? Closing the window puts it back. */
+  function askWeekly(d, label) {
+    const r = srcBlock(d.k, d.id, true);
+    if (!r) { App.renderAll(); return; }
+    const other = d.nk !== d.k, from = App.fmtLong(d.k) + " " + GD.fmtMin(d.s0) + "–" + GD.fmtMin(d.e0);
+    App.openModal("“" + r.t.slice(0, 40) + "” taşınsın mı?",
+      '<p class="mv">' + esc(from) + " → <b>" + esc((other ? App.fmtLong(d.nk) + " " : "") + label) + "</b></p>" +
+      '<p class="info">' + (other
+        ? "Dersin gününü bütün haftalarda değiştirmek için bloğa tıklayıp Günler’i düzenle."
+        : "“Tüm haftalar” geçmiş haftaları da değiştirir" + (r.dow.length > 1 ? ", dersin diğer günlerini de" : "") + ".") + "</p>",
+      '<button type="submit" class="btn" id="mvOnce">' + App.onceLabel(r, d.k) + "</button>" +
+      (other ? "" : '<button type="button" class="btn-ghost" id="mvAll">Tüm haftalar</button>') +
+      '<span class="sp"></span><button type="button" class="btn-ghost" data-close>Vazgeç</button>',
+      () => {
+        App.closeModal();
+        if (App.guard()) App.changeOnce(r, d.k, d.nk, { s: d.ns, e: d.ne, t: r.t, c: r.c, loc: r.loc });
+      });
+    S.modalOnClose = () => App.renderAll();
+    setTimeout(() => { if ($("mvOnce")) $("mvOnce").focus(); }, 20);
+    if (!other) $("mvAll").onclick = () => {
+      App.closeModal();
+      if (!App.guard()) return;
+      App.w(S.store.update("recurring", d.id, { s: d.ns, e: d.ne }));
+      App.toast("Haftalık blok tüm haftalarda " + label, () => App.w(S.store.update("recurring", d.id, { s: d.s0, e: d.e0 })));
+    };
+  }
   function commitDrag(d) {
     if (!App.guard()) { App.renderAll(); return; }
     const label = GD.fmtMin(d.ns) + "–" + GD.fmtMin(d.ne);
-    if (d.rec) {
-      const old = { s: d.s0, e: d.e0 };
-      App.w(S.store.update("recurring", d.id, { s: d.ns, e: d.ne }));
-      App.toast("Haftalık blok tüm haftalarda " + label, () => App.w(S.store.update("recurring", d.id, old)));
-      return;
-    }
+    if (d.rec) { askWeekly(d, label); return; }
     const b = srcBlock(d.k, d.id, false);
     if (!b) { App.renderAll(); return; }
     const setTime = (s0, e0) => (doc) => { doc.blocks = doc.blocks.map((x) => (x.id === d.id ? Object.assign({}, x, { s: s0, e: e0 }) : x)); };

@@ -310,10 +310,10 @@
       '<label class="field"><span>Bitiş</span><input type="time" id="mE" step="300" value="' + GD.fmtMin(Math.min(src.e, 24 * 60 - 1)) + '"></label>' +
       '<label class="field"><span>Tür</span><select id="mC">' + App.catOptions(src.c) + "</select></label></div>" +
       '<label class="field"><span>Yer / not</span><input type="text" id="mL" maxlength="60" value="' + esc(src.loc || "") + '" placeholder="ör. MM-101, Kütüphane 2. kat" autocomplete="off"></label>' +
-      (isRec ? "" : '<label class="check"><input type="checkbox" id="mRep"' + (opt.repeat ? " checked" : "") + "> Her hafta tekrarla</label>") +
+      (isRec ? '<label class="check"><input type="checkbox" id="mOnce"> ' + onceLabel(r, S.sel) + "</label>" : '<label class="check"><input type="checkbox" id="mRep"' + (opt.repeat ? " checked" : "") + "> Her hafta tekrarla</label>") +
       '<div id="mDowWrap"' + (isRec || opt.repeat ? "" : " hidden") + '><div class="field"><span>Günler</span><div class="chips">' + App.dowChips(dows) + "</div></div></div>" +
       (editing ? keySection(src) : "") +
-      (isRec ? '<p class="info">Haftalık blok. Kaydettiğin değişiklik tüm haftalara uygulanır' + (r.from ? " (" + fmtShort(r.from) + "'den beri)" : "") + ".</p>" : "");
+      (isRec ? '<p class="info" id="mRecInfo"></p>' : "");
     let footer = '<button type="submit" class="btn">' + (editing ? "Kaydet" : "Ekle") + "</button><span class=\"sp\"></span>";
     if (editing) footer += '<button type="button" class="btn-ghost" id="mFocus" title="Bu blok için odak sayacını başlat">▶ Odak</button>';
     if (b) footer += '<button type="button" class="btn-danger" id="mDel">Sil</button>';
@@ -327,6 +327,12 @@
       const dow = App.pickedDows();
       if (rep && !dow.length) { App.mErr("En az bir gün seç."); return; }
       if (!App.guardDay()) return;
+      if (r && $("mOnce").checked) {
+        const same = t === r.t && s === r.s && e === r.e && c === r.c && loc === (r.loc || "");
+        App.closeModal();
+        if (!same) changeOnce(r, S.sel, S.sel, { s: s, e: e, t: t, c: c, loc: loc });
+        return;
+      }
       if (r) {
         App.w(S.store.update("recurring", r.id, { t: t, s: s, e: e, c: c, loc: loc, dow: dow }));
       } else if (rep) {
@@ -343,6 +349,16 @@
       App.closeModal(); renderHead(); renderTL();
     });
 
+    const once = $("mOnce");
+    if (once) {
+      const show = () => {
+        $("mDowWrap").hidden = once.checked;
+        $("mRecInfo").textContent = once.checked
+          ? "Yalnız " + fmtLong(S.sel) + " değişir, dersin geri kalanı aynı kalır."
+          : "Haftalık blok. Kaydettiğin değişiklik tüm haftalara uygulanır" + (r.from ? " (" + fmtShort(r.from) + "'den beri)" : "") + ".";
+      };
+      once.onchange = show; show();
+    }
     const rep = $("mRep");
     if (rep) rep.onchange = () => { $("mDowWrap").hidden = !rep.checked; };
     if ($("mFocus")) $("mFocus").onclick = () => { App.closeModal(); App.startFocus({ title: src.t, cat: src.c }); };
@@ -438,6 +454,30 @@
     }
     return saveDay(k, doc);
   }
+  /* ---------- change one occurrence of a weekly block ----------
+     The day `k` skips the series and the day `nk` (the same one, or another one it was dragged to) gets a block of its
+     own; the series is not touched. The id is made from the series and the day, so two devices doing this give one block. */
+  function changeOnce(r, k, nk, f) {
+    const nb = { id: r.id + "-" + k, s: f.s, e: f.e, t: f.t, c: f.c, loc: f.loc || "" };
+    const put = (doc) => { doc.blocks = doc.blocks.filter((x) => x.id !== nb.id).concat([nb]); };
+    const drop = (doc) => { doc.blocks = doc.blocks.filter((x) => x.id !== nb.id); };
+    const skip = (doc) => { if (doc.skip.indexOf(r.id) < 0) doc.skip.push(r.id); };
+    const back = (doc) => { doc.skip = doc.skip.filter((x) => x !== r.id); };
+    /* tasks tied to the block by hand stay tied to it (on another day they cannot be: the task has its own date) */
+    const tied = nk === k ? S.tasks.filter((t) => t.date === k && t.blk === r.id).map((t) => t.id) : [];
+    const tie = (to) => tied.forEach((id) => App.w(S.store.update("tasks", id, { blk: to })));
+    const fail = (e) => { App.onErr(e); App.renderAll(); };
+    /* two days: first add, then hide the old one; a failure in between leaves a copy, never a loss */
+    (nk === k ? mutateDay(k, (doc) => { put(doc); skip(doc); }) : mutateDay(nk, put).then(() => mutateDay(k, skip))).catch(fail);
+    tie(nb.id);
+    App.toast((nk === k ? "Yalnız " + fmtShort(k) + " değişti: " : "Yalnız bu ders → " + fmtDayShort(nk) + " ") + GD.fmtMin(nb.s) + "–" + GD.fmtMin(nb.e), () => {
+      (nk === k ? mutateDay(k, (doc) => { drop(doc); back(doc); }) : mutateDay(k, back).then(() => mutateDay(nk, drop))).catch(fail);
+      tie(r.id);
+    });
+  }
+  /* a series on several days a week: "this week" would be unclear, name the day */
+  const onceLabel = (r, k) => (r.dow.length > 1 ? "Sadece " + fmtShort(k) : "Sadece bu hafta");
+  const fmtLong = (k) => fmtShort(k) + " " + GD.GUN[GD.parseKey(k).getDay()];
   const fmtDayShort = (k) => {
     if (k === S.TODAY) return "bugün";
     if (k === GD.addDays(S.TODAY, 1)) return "yarın";
@@ -462,6 +502,9 @@
     fmtShort,
     blocksOn,
     mutateDay,
+    changeOnce,
+    onceLabel,
+    fmtLong,
     fmtDayShort
   });
 })();

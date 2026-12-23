@@ -325,6 +325,58 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   key("Escape"); await wait(40);
   w.eval('S.store.del("recurring", "cls1")'); w.eval('S.store.del("tasks", "oldB")'); await wait(60);
 
+  /* one occurrence of a weekly block: by dragging (with the question) and in its window */
+  {
+    const T = w.eval("S.TODAY"), dow = w.eval("GD.isoDow(S.TODAY)"), D2 = w.eval("S.TODAY === GD.addDays(GD.weekStart(S.TODAY), 6) ? GD.addDays(S.TODAY, -1) : GD.addDays(S.TODAY, 1)");
+    const ser = () => w.eval('S.store.getDoc("recurring", "wk1")'), day = (k) => w.eval('S.store.getDoc("days", "' + k + '")');
+    const on = async (k) => (await w.eval('App.blocksOn("' + k + '")')).filter((b) => b.t === "Ders W").map((b) => [b.s, b.rec]);
+    await w.eval('S.store.set("recurring", "wk1", { t: "Ders W", c: "ders", loc: "M-1", s: 600, e: 660, dow: [' + dow + '], from: "2026-01-05", until: null, createdAt: 1 })');
+    await w.eval('S.store.set("tasks", "tied", { title: "Slaytlar", cat: "ders", kind: "normal", date: S.TODAY, blk: "wk1", done: false, createdAt: 3 })');
+    w.eval("App.go(S.TODAY)"); await wait(80);
+    const pe = (el, type, x, y) => el.dispatchEvent(new w.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y }));
+    const dragDay = async () => { pe($("tl").querySelector('[data-blk="wk1"]'), "pointerdown", 0, 0); pe(w, "pointermove", 0, w.eval("S.dayHH")); pe(w, "pointerup", 0, 0); await wait(40); };
+    await dragDay();
+    eq("dragging a weekly block asks first and changes nothing yet", [!!$("mvOnce"), !!$("mvAll"), (await ser()).s, await on(T)], [true, true, 600, [[600, true]]]);
+    key("Escape"); await wait(60);
+    eq("closing the question leaves the class where it was", [(await ser()).s, await on(T), $("tl").querySelector('[data-blk="wk1"] .bh') ? $("tl").querySelector('[data-blk="wk1"] .bh').textContent.includes("10:00") : true], [600, [[600, true]], true]);
+    await dragDay(); $("mForm").dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true })); await wait(80);
+    const next = w.eval("GD.addDays(S.TODAY, 7)");
+    eq("'only this week' moves this one, next week stays", [await on(T), await on(next), (await ser()).s], [[[660, false]], [[600, true]], 600]);
+    eq("a task tied to the class stays tied", w.eval('S.tasks.find(t => t.id === "tied").blk'), "wk1-" + T);
+    $("undoBtn").click(); await wait(80);
+    eq("undo brings the weekly block back", [await on(T), (await day(T)).skip, w.eval('S.tasks.find(t => t.id === "tied").blk')], [[[600, true]], [], "wk1"]);
+    await dragDay(); $("mvAll").click(); await wait(80);
+    eq("'all weeks' moves the series", [await on(T), await on(next)], [[[660, true]], [[660, true]]]);
+    $("undoBtn").click(); await wait(80);
+    eq("undo of 'all weeks'", (await ser()).s, 600);
+    /* its window (the way on a phone) */
+    const open = async () => { $("tl").querySelector('[data-blk="wk1"]').click(); await wait(60); };
+    await open(); $("mOnce").click();
+    eq("the window hides the weekday choice for a single change", [$("mDowWrap").hidden, $("mRecInfo").textContent.startsWith("Yalnız")], [true, true]);
+    $("mForm").dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true })); await wait(60);
+    eq("saving without a change does nothing", await on(T), [[600, true]]);
+    await open(); $("mOnce").click(); $("mS").value = "13:00"; $("mE").value = "14:00"; $("mL").value = "M-9";
+    $("mForm").dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true })); await wait(80);
+    eq("time and place changed for this day only", [await on(T), (await day(T)).blocks.find((b) => b.id === "wk1-" + T).loc, (await ser()).loc, (await ser()).s], [[[780, false]], "M-9", "M-1", 600]);
+    $("undoBtn").click(); await wait(80);
+    /* week view: to another day */
+    view("week"); await wait(100);
+    const cols = [...$("wkGrid").querySelectorAll(".wk-col")];
+    cols.forEach((c, i) => { c.getBoundingClientRect = () => ({ left: i * 100, right: i * 100 + 99, top: 0, bottom: 900 }); });
+    const days = w.eval("S.weekDaysCache"), x = (k) => days.indexOf(k) * 100 + 50, wb = $("wkGrid").querySelector('[data-blk="wk1"]');
+    if (wb) {
+      pe(wb, "pointerdown", x(T), 0); pe(w, "pointermove", x(D2), 0); pe(w, "pointerup", x(D2), 0); await wait(40);
+      eq("to another day: only this one is offered", [!!$("mvOnce"), !!$("mvAll")], [true, false]);
+      $("mForm").dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true })); await wait(100);
+      eq("the class moved to the other day this week, the series kept its day", [await on(T), await on(D2), (await ser()).dow], [[], [[600, false]], [dow]]);
+      $("undoBtn").click(); await wait(100);
+      eq("undo puts it back", [await on(T), await on(D2)], [[[600, true]], []]);
+    } else eq("the week view shows the weekly block", false, true);
+    view("day"); await wait(80);
+    for (const p of ['"recurring", "wk1"', '"tasks", "tied"', '"days", "' + T + '"', '"days", "' + D2 + '"']) await w.eval("S.store.del(" + p + ")");
+    await wait(80);
+  }
+
   /* opening screen: gone once the app is up */
   eq("the opening screen has been removed after start", d.getElementById("splash"), null);
   d.head.insertAdjacentHTML("beforeend", '<meta name="theme-color" content="#fff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000" media="(prefers-color-scheme: dark)">');

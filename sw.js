@@ -3,7 +3,7 @@
    Firebase library: cache first, in a cache of its own that survives app updates (its address carries its version, so
    a copy never goes stale). It is fetched at install: the first start after an update may be offline.
    Firestore / auth requests are never cached. */
-const CACHE = "planner-vc1c44bb3";
+const CACHE = "planner-vb595fb9a";
 const SHELL = ["./", "index.html", "css/style.css", "js/core.js", "js/store.js", "js/sync.js", "js/app-state.js", "js/app-ui.js", "js/app-day.js", "js/app-lists.js", "js/app-week.js", "js/app-month.js", "js/app-settings.js", "js/app-quickadd.js", "js/app-dnd.js", "js/app-focus.js", "js/app-deep.js", "js/app-welcome.js", "js/app-news.js", "js/app-sync.js", "js/app-repeat.js", "js/app-stats.js", "js/app-grades.js", "js/app-term.js", "js/app-remind.js", "js/app-swipe.js", "js/app-errlog.js", "js/app.js", "js/firebase-config.js", "manifest.webmanifest", "fonts/plus-jakarta-sans-latin.woff2", "fonts/plus-jakarta-sans-latin-ext.woff2", "icons/apple-touch-icon.png", "icons/icon-192.png"];
 const LIB = "planner-lib-10.14.1";
 const LIBS = ["app", "auth", "firestore"].map((n) => "https://www.gstatic.com/firebasejs/10.14.1/firebase-" + n + "-compat.js");
