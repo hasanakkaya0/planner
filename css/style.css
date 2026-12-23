@@ -825,6 +825,8 @@ body.fit .keys{display:none}
 /* if the week grid doesn't fit it scrolls inside the panel, day headers stay pinned */
 body.fit .wk-panel{overflow-y:auto}
 body.fit .wk-corner,body.fit .wk-day{position:sticky;top:0;z-index:4}
+body.fit .wk-lbl,body.fit .wk-all{position:sticky;top:var(--wk-hd,0px);z-index:3}
+body.fit .wk-all:not(:hover){background:var(--card)}
 /* short day names in the narrow habit table in the side column */
 @media (min-width:1500px){ body.fit .hab-table .dn-full{display:none} body.fit .hab-table .dn-short{display:inline} }
 
@@ -1365,6 +1367,7 @@ body.fit .foot{padding-block:4px 6px}
   body[data-view="day"] .tab{min-height:42px}
   body[data-view="day"]:has(input:not([type=checkbox]):not([type=radio]):focus,textarea:focus) .tabs{display:none}
   body[data-view="day"] .foot{padding-bottom:calc(18px + var(--bnav) + env(safe-area-inset-bottom,0px))}
-  body[data-view="day"] .toast{bottom:calc(14px + var(--bnav) + env(safe-area-inset-bottom,0px))}
+  .toast{bottom:calc(20px + var(--over,0px) + env(safe-area-inset-bottom,0px))}
+  body[data-view="day"] .toast{bottom:calc(14px + var(--over,0px) + var(--bnav) + env(safe-area-inset-bottom,0px))}
   body[data-view="day"] .focus{bottom:calc(12px + var(--bnav) + env(safe-area-inset-bottom,0px))}
 }

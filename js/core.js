@@ -602,7 +602,8 @@
      "cuma STAT quiz !sınav"                  → task (highlighted kind)
      "haftaya pzt 10:00 sunum !teslim"        → task + a block at that time
      "her pzt çar 10:40-12:30 STAT 311 #ders" → weekly block
-     "kitap iade 3 gün sonra"                 → task */
+     "kitap iade 3 gün sonra"                 → task
+     "30 dk kitap oku"                        → task with a 30-minute estimate (a duration without a time) */
   var AY_N = ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"];
   var GUN_N = { pazartesi: 1, pzt: 1, sali: 2, sal: 2, carsamba: 3, car: 3, persembe: 4, per: 4, cuma: 5, cum: 5, cumartesi: 6, cmt: 6, pazar: 7, paz: 7 };
   function fold(s) {
@@ -716,6 +717,7 @@
         res.s = hm(m[1], m[2]); take(i, i + 1); continue;
       }
       /* duration: 90dk, 1.5saat, 2 saat, 45 dk */
+      t = t.replace(/^~(?=\d)/, "");   /* "~45dk", the way the task list writes an estimate */
       if ((m = /^(\d+(?:[.,]\d+)?)(dk|dakika|sa|saat|s)$/.exec(t))) {
         res.dur = Math.round(parseFloat(m[1].replace(",", ".")) * (m[2] === "dk" || m[2] === "dakika" ? 1 : 60)); take(i); continue;
       }
@@ -732,7 +734,7 @@
       res.type = "recurring";
     } else if (res.s != null && res.kind && res.kind !== "normal") res.type = "both";
     else if (res.s != null) res.type = "block";
-    else res.type = "task";
+    else { res.type = "task"; res.est = res.dur || null; }
     if (!res.date && res.type !== "recurring") res.date = base || today;
     res.ok = true;
     return res;

@@ -364,6 +364,9 @@ eq("week label across years", GD.weekLabel("2026-12-30"), "28 Aralık 2026 – 3
   eq("date with year", P("1.3.2027 başvuru").date, "2027-03-01");
   eq("duration: 90dk", pick(P("16:00 kodlama 90dk"), ["s", "e"]), [960, 1050]);
   eq("duration: 2 saat", pick(P("saat 9 kütüphane 2 saat"), ["s", "e", "title"]), [540, 660, "kütüphane"]);
+  eq("a duration without a time is the task's estimate", ["30 dk kitap oku", "yarın 1,5 saat proje raporu", "ödev ~45dk", "ödev ~45 dk", "kitap oku"].map((q) => pick(P(q), ["type", "title", "est"])),
+    [["task", "kitap oku", 30], ["task", "proje raporu", 90], ["task", "ödev", 45], ["task", "ödev", 45], ["task", "kitap oku", null]]);
+  eq("with a time it is the block's length, not an estimate", pick(P("16:00 kodlama 90dk"), ["type", "est"]), ["block", undefined]);
   eq("time range 'saat 14-16'", pick(P("saat 14-16 lab"), ["s", "e", "title"]), [840, 960, "lab"]);
   eq("undated task = selected day", P("market", "2026-10-20").date, "2026-10-20");
   eq("category prefix: #kul", P("toplantı #kul").cat, "is");

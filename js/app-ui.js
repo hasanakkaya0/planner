@@ -68,6 +68,8 @@
     const t = $("toast");
     t.innerHTML = "<span>" + esc(msg) + "</span>" + (undo ? '<button type="button" id="undoBtn">Geri al</button>' : "");
     t.hidden = false;
+    /* phone: the focus card fills the width at the bottom; the message goes above it, not over its buttons */
+    t.style.setProperty("--over", ($("focus").hidden ? 0 : $("focus").offsetHeight + 8) + "px");
     if (undo) $("undoBtn").onclick = () => { t.hidden = true; undo(); };
     clearTimeout(toastT);
     toastT = setTimeout(() => { t.hidden = true; }, ms || (undo ? 6000 : 2500));

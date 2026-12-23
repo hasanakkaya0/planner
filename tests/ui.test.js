@@ -518,6 +518,16 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   eq("quick-add preview shown", $("qaPrev").hidden, false);
   qa.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await wait(200);
   eq("quick-add cleared after commit", qa.value, "");
+  /* a duration without a time becomes the estimate; an unusual length survives saving the task window */
+  qa.value = "50 dk makale oku"; qa.dispatchEvent(new w.Event("input", { bubbles: true }));
+  eq("the preview shows the estimate", $("qaPrev").textContent.includes("~50 dk"), true);
+  qa.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await wait(150);
+  const mk = () => w.eval('S.tasks.find(t => t.title === "makale oku")');
+  const est0 = mk().est;
+  w.eval('App.openTaskModal("' + mk().id + '")'); await wait(50);
+  $("mForm").dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true })); await wait(100);
+  eq("quick add stores the estimate and saving the window keeps it", [est0, mk().est], [50, 50]);
+  w.eval('S.store.del("tasks", "' + mk().id + '")'); await wait(60);
 
   for (const v of ["week", "month", "day"]) {
     view(v); await wait(150);
@@ -548,6 +558,10 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
 
   $("focusBtn").click(); $("fpTitle").value = "Odak"; $("fpStart").click(); await wait(200);
   eq("focus timer starts", $("focus").hidden, false);
+  Object.defineProperty($("focus"), "offsetHeight", { value: 90, configurable: true });
+  w.eval('App.toast("deneme")');
+  eq("a message goes above the open focus card", $("toast").style.getPropertyValue("--over"), "98px");
+  $("toast").hidden = true;
 
   /* connection badge (Firebase build only): fake a firebase-like store */
   const st = w.eval("S.store"); st.pending = 0;

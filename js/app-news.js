@@ -10,6 +10,13 @@
   /* newest first */
   const NEWS = [
     {
+      id: "2026-12-23b", date: "23 Aralık 2026", title: "Süre yazınca tahmin olsun",
+      items: [
+        { t: "Süre yazınca tahmin olsun", d: "Hızlı eklemeye “30 dk kitap oku” yazarsan görev 30 dakikalık süre tahminiyle eklenir.", w: "Hızlı ekle" },
+        { t: "Haftada görevler hep görünür", d: "Hafta görünümünde saatleri kaydırınca günlerin görev ve sınav satırı yukarıda sabit kalır.", w: "Bilgisayarda, hafta görünümü" }
+      ]
+    },
+    {
       id: "2026-12-23", date: "23 Aralık 2026", title: "İnternet yokken de sağlam",
       items: [
         { t: "İnternet yokken de sağlam", d: "Bağlantı yokken bir bloğu başka güne taşımak, gecikenleri topluca taşımak ve hızlı ekleme artık yarım kalmıyor.", w: "Her yerde" },

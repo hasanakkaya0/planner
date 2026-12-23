@@ -188,13 +188,15 @@
     const v = GD.parseVirtualId(id);
     if (v) return App.openRepModal(v.rid, v.date);
     const t = findTask(id); if (!t) return;
+    /* quick add takes any length ("50 dk"): keep it selectable, or saving the window would drop it */
+    const ests = GD.EST_MINUTES.concat(+t.est > 0 && GD.EST_MINUTES.indexOf(+t.est) < 0 ? [+t.est] : []).sort((a, b) => a - b);
     const body =
       '<label class="field"><span>Görev</span><input type="text" id="mT" maxlength="140" value="' + esc(t.title) + '" autocomplete="off"></label>' +
       '<div class="row"><label class="field"><span>Kategori</span><select id="mC">' + App.catOptions(t.cat) + "</select></label>" +
       '<label class="field"><span>Tür</span><select id="mK">' + App.kindOptions(t.kind) + "</select></label></div>" +
       '<div class="row"><label class="field"><span>Tarih</span><input type="date" id="mD" value="' + (t.date || "") + '"></label>' +
       '<div class="field"><span>&nbsp;</span><button type="button" class="btn-ghost" id="mNoDate">Tarihsiz yap</button></div></div>' +
-      '<div class="row"><label class="field"><span>Süre tahmini</span><select id="mE"><option value="">Yok</option>' + GD.EST_MINUTES.map((m) => App.opt(String(m), GD.durText(m), String(t.est || ""))).join("") + "</select></label>" +
+      '<div class="row"><label class="field"><span>Süre tahmini</span><select id="mE"><option value="">Yok</option>' + ests.map((m) => App.opt(String(m), GD.durText(m), String(t.est || ""))).join("") + "</select></label>" +
       (t.done ? "" : '<div class="field"><span>&nbsp;</span><button type="button" class="btn-ghost" id="mPlace" title="Süresi kadar ilk boş aralığa blok olarak koyar (süre yoksa 1 saat)">Boş aralığa yerleştir</button></div>') + "</div>" +
       '<label class="field"><span>Not</span><textarea id="mNote" rows="3" maxlength="600" placeholder="Açıklama, bağlantı, hatırlatma…">' + esc(t.note || "") + "</textarea></label>" +
       '<div class="field"><span>Alt görevler</span><div id="mSubs" class="sub-edit-list">' + (t.subs || []).map(subRow).join("") + '</div><button type="button" class="linkbtn" id="mSubAdd">+ Alt görev ekle</button></div>' +

@@ -34,14 +34,18 @@
         '<span class="dn">' + App.dayName(dd) + '</span><span class="dd">' + dd.getDate() + '</span><span class="pl">' + (sums[i].mins ? GD.durText(sums[i].mins) : "") + (S.focusByDay[k] ? '<span class="fc"> · odak ' + GD.durText(S.focusByDay[k]) + "</span>" : "") + "</span></button>";
     });
     g += '<div class="wk-lbl">görev</div>';
+    /* the task row stays in view while the hours scroll; where the routines sit under the grid (below 1500px, see the
+       CSS) and the window is short, two lines and one "+N" keep room for the hours */
+    const few = isFit() && window.innerWidth < 1500 && window.innerHeight < 1000, maxKey = few ? 2 : 3;
     days.forEach((k, i) => {
       const s = sums[i];
-      let inner = s.key.slice(0, 3).map((t) => '<span class="wk-key c-' + App.keyColor(t) + (t.done ? " done" : "") + '" title="' + esc(App.keyName(t) + ": " + t.title) + '">' + chk(t) + '<span class="wt">' + esc(t.title) + "</span></span>").join("");
-      if (s.key.length > 3) inner += '<span class="wk-cnt">+' + (s.key.length - 3) + " " + esc(App.keyLabel()) + "</span>";
+      let inner = s.key.slice(0, maxKey).map((t) => '<span class="wk-key c-' + App.keyColor(t) + (t.done ? " done" : "") + '" title="' + esc(App.keyName(t) + ": " + t.title) + '">' + chk(t) + '<span class="wt">' + esc(t.title) + "</span></span>").join("");
+      if (!few && s.key.length > 3) inner += '<span class="wk-cnt">+' + (s.key.length - 3) + " " + esc(App.keyLabel()) + "</span>";
       const nt = App.allTasks().filter((t) => t.date === k && !App.isKeyTask(t)).sort((a, b) => (a.done - b.done) || ((a.createdAt || 0) - (b.createdAt || 0)));
-      const room = Math.max(1, 3 - Math.min(s.key.length, 3) + 1);
+      const room = few ? maxKey - Math.min(s.key.length, maxKey) : Math.max(1, 3 - Math.min(s.key.length, 3) + 1);
       inner += nt.slice(0, room).map((t) => '<span class="wk-task c-' + App.catOf(t.cat).color + (t.done ? " done" : "") + '" title="' + esc(t.title) + '">' + chk(t) + '<span class="wt">' + esc(t.title) + "</span></span>").join("");
-      if (nt.length > room) inner += '<span class="wk-cnt">+' + (nt.length - room) + " görev</span>";
+      if (few) { const rest = s.key.length + nt.length - maxKey; if (rest > 0) inner += '<span class="wk-cnt">+' + rest + " daha</span>"; }
+      else if (nt.length > room) inner += '<span class="wk-cnt">+' + (nt.length - room) + " görev</span>";
       g += '<button class="wk-all' + dayCls(k) + '" data-go="' + k + '" data-tab="gorevler" aria-label="' + k + ' görevleri">' + inner + "</button>";
     });
     g += '<div class="wk-hours">';
@@ -72,6 +76,8 @@
     });
     $("wkGrid").innerHTML = g;
     S.weekHH = WK; S.weekDaysCache = days;
+    /* the task row sticks under the day names when the grid scrolls: it needs their height */
+    if (isFit()) $("wkGrid").style.setProperty("--wk-hd", Math.floor($("wkGrid").querySelector(".wk-day").getBoundingClientRect().height) + "px");
     if (!fitted && S.view === "week" && isFit()) {
       const col = $("wkGrid").querySelector(".wk-col"), panel = $("wkGrid").parentElement;
       const fit = col ? (GD.fitHourHeight(panel.getBoundingClientRect().bottom - col.getBoundingClientRect().top - 2, GD.DAY_END - GD.DAY_START, 34, 130) || WK) : WK;

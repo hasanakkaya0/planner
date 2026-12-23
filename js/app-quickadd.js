@@ -16,6 +16,7 @@
       const parts = ["<b>" + type + "</b>", '<span class="qa-t">' + esc(r.title) + "</span>",
         r.type === "recurring" ? "her " + r.dow.map((d) => GD.ISO_KISA[d]).join(", ") : App.fmtDayShort(r.date)];
       if (r.s != null) parts.push(GD.fmtMin(r.s) + "–" + GD.fmtMin(r.e));
+      if (r.est) parts.push("~" + GD.durText(r.est));
       if (r.loc) parts.push("@" + esc(r.loc));
       parts.push('<span class="swatch c-' + c.color + '"></span>' + esc(c.name));
       if (r.kind && r.kind !== "normal") parts.push(App.kindPill({ kind: r.kind }));
@@ -39,7 +40,7 @@
       }
       if (r.type === "task" || r.type === "both") {
         const id = uid();
-        await App.sent(S.store.set("tasks", id, { title: r.title, cat: cat, kind: r.kind || "normal", date: r.date, done: false, createdAt: Date.now() }));
+        await App.sent(S.store.set("tasks", id, Object.assign({ title: r.title, cat: cat, kind: r.kind || "normal", date: r.date, done: false, createdAt: Date.now() }, r.est ? { est: r.est } : null)));
         undo.push(() => App.sent(S.store.del("tasks", id)));
       }
       if (r.type === "block" || r.type === "both") {
