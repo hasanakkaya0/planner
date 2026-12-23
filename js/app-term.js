@@ -43,7 +43,7 @@
       const list = old();
       $("tmDel").disabled = true;
       try {
-        for (let i = 0; i < list.length; i += 20) await Promise.all(list.slice(i, i + 20).map((t) => S.store.del("tasks", t.id).then(() => gone.add(t.id))));
+        for (let i = 0; i < list.length; i += 20) await Promise.all(list.slice(i, i + 20).map((t) => App.sent(S.store.del("tasks", t.id)).then(() => gone.add(t.id))));
         App.toast(list.length + " görev silindi");
       } catch (e) { App.onErr(e); }
       refresh();

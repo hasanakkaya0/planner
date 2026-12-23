@@ -34,13 +34,13 @@
     try {
       if (r.type === "recurring") {
         const id = uid();
-        await S.store.set("recurring", id, { t: r.title, c: cat, loc: r.loc, s: r.s, e: r.e, dow: r.dow, from: GD.weekStart(S.sel), until: null, createdAt: Date.now() });
-        undo.push(() => S.store.del("recurring", id));
+        await App.sent(S.store.set("recurring", id, { t: r.title, c: cat, loc: r.loc, s: r.s, e: r.e, dow: r.dow, from: GD.weekStart(S.sel), until: null, createdAt: Date.now() }));
+        undo.push(() => App.sent(S.store.del("recurring", id)));
       }
       if (r.type === "task" || r.type === "both") {
         const id = uid();
-        await S.store.set("tasks", id, { title: r.title, cat: cat, kind: r.kind || "normal", date: r.date, done: false, createdAt: Date.now() });
-        undo.push(() => S.store.del("tasks", id));
+        await App.sent(S.store.set("tasks", id, { title: r.title, cat: cat, kind: r.kind || "normal", date: r.date, done: false, createdAt: Date.now() }));
+        undo.push(() => App.sent(S.store.del("tasks", id)));
       }
       if (r.type === "block" || r.type === "both") {
         const bid = uid(), k = r.date;

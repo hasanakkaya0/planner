@@ -344,10 +344,10 @@ body:not([data-view="day"]) .day-only{display:none!important}
 .addrow.top{border-top:0;border-bottom:1px solid var(--rule)}
 .tfind{display:flex;gap:6px;padding:8px 16px;border-bottom:1px solid var(--rule)}
 .tfind input{min-width:0}
-input[type=text],input[type=search],input[type=email],input[type=password],input[type=time],input[type=date],select,textarea{
+input[type=text],input[type=search],input[type=email],input[type=password],input[type=time],input[type=date],input[type=number],select,textarea{
   background:var(--card-2);border:1px solid var(--rule);border-radius:8px;padding:7px 9px;font-size:calc(14px * var(--fs,1));min-width:0;
 }
-input[type=text]::placeholder,input[type=search]::placeholder,input[type=email]::placeholder,textarea::placeholder{color:var(--ink-faint)}
+input[type=text]::placeholder,input[type=search]::placeholder,input[type=email]::placeholder,input[type=number]::placeholder,textarea::placeholder{color:var(--ink-faint)}
 input[type=time],input[type=date]{font-family:var(--f-mono);font-size:calc(13px * var(--fs,1));font-variant-numeric:tabular-nums}
 input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none}
 .grow{flex:1 1 140px}
@@ -645,7 +645,7 @@ ul.upc li.empty{padding:14px 10px;font-size:calc(13.5px * var(--fs,1));color:var
 /* ---------- ayarlar penceresi ---------- */
 .modal.wide{max-width:640px}
 .modal.wide .body{gap:0;padding-top:4px}
-.set-sec{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--rule)}
+.set-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:16px 0;border-top:1px solid var(--rule)}
 .set-sec:first-child{border-top:0}
 .set-sec h3{font-size:calc(12px * var(--fs,1));letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:800}
 .set-hint{margin:0;font-size:calc(12.5px * var(--fs,1));color:var(--ink-soft);line-height:1.5}
@@ -654,7 +654,7 @@ ul.upc li.empty{padding:14px 10px;font-size:calc(13.5px * var(--fs,1));color:var
 .set-row .sp{flex:1}
 .set-l{font-size:calc(13px * var(--fs,1));color:var(--ink-soft);font-weight:600;min-width:120px}
 .set-row .dash{color:var(--ink-faint)}
-.set-list{display:grid;gap:6px}
+.set-list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .set-item{display:flex;align-items:center;gap:8px}
 .set-item input[type=text]{flex:1 1 auto;min-width:0}
 .check.small{font-size:calc(12.5px * var(--fs,1));color:var(--ink-soft);gap:6px;white-space:nowrap}
@@ -674,9 +674,10 @@ ul.upc li.empty{padding:14px 10px;font-size:calc(13.5px * var(--fs,1));color:var
 .about-row .logo{width:36px;height:36px;border-radius:10px}
 .about-row a{color:var(--accent);font-weight:600;text-decoration:none}
 .about-row span{color:var(--ink-soft)}
-.modal.wide{max-height:calc(100vh - 72px);display:flex;flex-direction:column}
-.modal.wide form{display:flex;flex-direction:column;min-height:0;max-height:100%}
-.modal.wide .body{overflow-y:auto;min-height:0}
+/* every window fits the screen: its middle scrolls, the title and the buttons stay in view */
+.modal{max-height:calc(100vh - 72px);max-height:calc(100dvh - 72px);display:flex;flex-direction:column}
+.modal form{display:flex;flex-direction:column;min-height:0;max-height:100%}
+.modal .body{overflow-y:auto;min-height:0}
 @media (max-width:880px){ .set-l{min-width:0;flex:1 1 100%} }
 
 /* ---------- wide screens: roomier scale (at the end of the file; overrides earlier rules) ---------- */
@@ -994,8 +995,13 @@ body.dragging-task #tl{outline:2px dashed var(--accent);outline-offset:4px;borde
 .md-x i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
 .md-x small{color:var(--ink-faint)}
 .md-row.done .md-x{opacity:.55;text-decoration:line-through}
-.lg-phone{display:none}
-@media (max-width:880px){ .mo-day{display:block} .lg-pc{display:none} .lg-phone{display:inline-flex} }
+.mo-legend .lg-phone{display:none}
+@media (max-width:880px){ .mo-day{display:block} .mo-legend .lg-pc{display:none} .mo-legend .lg-phone{display:inline-flex} }
+/* a month cell with room for one line: the first item and "+N" side by side */
+.mo-one{display:flex;align-items:center;gap:6px;min-width:0}
+.mo-one>:first-child{flex:0 1 auto;min-width:0}
+.mo-one .mo-more{flex:0 0 auto}
+@media (max-width:880px){ .mo-one{display:none} }
 
 /* first-run welcome card */
 .welcome{margin:0;padding-left:20px;display:grid;gap:10px;font-size:calc(14px * var(--fs,1));line-height:1.5}
@@ -1251,6 +1257,9 @@ li.empty .art{margin-bottom:6px}
 .gr-row{display:grid;grid-template-columns:minmax(0,1fr) 64px 78px 78px auto;gap:6px;margin-bottom:6px;align-items:center}
 .gr-row:has(.gr-scn){grid-template-columns:minmax(0,1fr) 64px 78px 78px 104px auto}
 .gr-row input,.gr-row select{min-width:0;width:100%}
+/* the credit box is narrow: no spinner arrows, or its placeholder is cut */
+.gr-row input[type=number]{appearance:textfield;-moz-appearance:textfield}
+.gr-row input[type=number]::-webkit-inner-spin-button{display:none}
 .gr-x{width:26px;height:26px;border-radius:6px;color:var(--ink-faint);font-size:calc(16px * var(--fs,1))}
 .gr-x:hover{background:var(--card-2);color:var(--rose)}
 .gr-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:4px;flex-wrap:wrap}

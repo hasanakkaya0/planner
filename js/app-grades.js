@@ -144,6 +144,8 @@
         App.closeModal(); App.toast("Notlar kaydedildi");
       }, true);
     rebuild();
+    const snap = () => JSON.stringify([mine.base, mine.target, mine.terms.map((t) => [t.id, t.name, t.courses])]), before = snap();
+    S.modalDirty = () => snap() !== before;   /* your own grades only: the quick calculator is never saved */
 
     const M = $("modal");
     M.oninput = (e) => {

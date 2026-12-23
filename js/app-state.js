@@ -43,6 +43,7 @@ S.audioCtx = null;
 S.focusByDay = {};
 S.focusByTask = {};
 S.modalOnClose = null;
+S.modalDirty = null;   /* a window with its own "Kaydet" sets this to () => "are there unsaved changes?" (see askClose) */
 S.tlScrolledFor = "";
 S.modeHtml = "bağlanıyor…";
 S.canExport = false;

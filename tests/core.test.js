@@ -105,7 +105,8 @@ eq("day diff: an added block is an add, the note is left alone", GD.dayDiff(K, D
 eq("day diff: an edited block is 'remove the old one, add the new one'", GD.dayDiff(K, D0, { blocks: [Object.assign({}, B1, { e: 630 })], note: "sabah", skip: [] }).arrays.blocks, { remove: [B1], add: [Object.assign({}, B1, { e: 630 })] });
 eq("day diff: only the note changed → only the note", GD.dayDiff(K, D0, { blocks: [B1], note: "akşam", skip: [] }), { date: K, arrays: {}, note: "akşam" });
 eq("day diff: a skipped series is added to skip", GD.dayDiff(K, D0, { blocks: [B1], note: "sabah", skip: ["r1", "r1"] }).arrays, { skip: { remove: [], add: ["r1"] } });
-eq("day diff: a new day writes everything", GD.dayDiff(K, null, { blocks: [B1], note: "", skip: [] }), { date: K, arrays: { blocks: { remove: [], add: [B1] } }, note: "" });
+eq("day diff: a new day writes what it has; an empty note is not sent (the server may have one)", GD.dayDiff(K, null, { blocks: [B1], note: "", skip: [] }), { date: K, arrays: { blocks: { remove: [], add: [B1] } } });
+eq("day diff: a new day with a note writes the note", GD.dayDiff(K, null, { blocks: [], note: "ilk", skip: [] }), { date: K, arrays: {}, note: "ilk" });
 eq("day diff: an old block with extra fields (v1 _lane) is rewritten clean", GD.dayDiff(K, { date: K, blocks: [Object.assign({ _lane: 0 }, B1)], note: "", skip: [] }, { blocks: [B1], note: "" }).arrays.blocks, { remove: [Object.assign({ _lane: 0 }, B1)], add: [B1] });
 /* the case that lost data: phone (offline) and computer both start from D0 */
 const phone = GD.dayDiff(K, D0, { blocks: [B1, B2], note: "sabah", skip: [] });
@@ -127,7 +128,8 @@ eq("first fit: a 30-minute task goes in the 10:00-10:30 gap, a 45-minute one aft
 eq("first fit: from now on today (rounded up to the quarter), before the day range starts it waits", [GD.firstFreeSlot(BUSY, 9, 22, 12 * 60 + 5, 60), GD.firstFreeSlot([], 9, 22, 7 * 60, 60)], [{ s: 735, e: 795 }, { s: 540, e: 600 }]);
 eq("first fit: nothing when it does not fit before the end of the day range, or without a length", [GD.firstFreeSlot([], 9, 22, 21 * 60 + 10, 60), GD.firstFreeSlot(BUSY, 9, 22, null, 0)], [null, null]);
 const LT = [{ est: 60 }, { est: 90, done: true }, { est: "30" }, { title: "no estimate" }, { est: 45, blk: "b1" }, { est: 0 }, { est: 15, blk: "-" }];
-eq("day load: open tasks with an estimate against the free time (one placed in a block is left out)", GD.dayLoad(LT, BUSY, 9, 13, null), { est: 105, count: 3, free: 90, over: true });
+eq("day load: open tasks with an estimate against the free time (one placed in a block is left out)", GD.dayLoad(LT, [Object.assign({ id: "b1" }, BUSY[0]), BUSY[1]], 9, 13, null), { est: 105, count: 3, free: 90, over: true });
+eq("day load: a task whose block was deleted counts again", GD.dayLoad([{ est: 45, blk: "b1" }], BUSY, 9, 13, null).est, 45);
 eq("day load: on today only the time from now counts", GD.dayLoad(LT.slice(0, 4), BUSY, 9, 13, 12 * 60 + 20), { est: 90, count: 2, free: 30, over: true });
 /* grades: the numbers of the metugpa.com worked example (2.65 / 62 credits, three new courses and a retake) */
 const GR = { base: { cgpa: 2.65, credits: 62 }, terms: [{ courses: [

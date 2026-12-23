@@ -79,14 +79,14 @@
   };
 
   $("note").oninput = function () {
-    S.pendingNote = { k: S.sel, text: this.value };
+    S.pendingNote = { k: S.sel, text: this.value, blind: !S.dayLoaded };   /* blind: written before the day's document arrived */
     $("noteSaved").textContent = "yazılıyor…";
     clearTimeout(S.noteTimer);
     S.noteTimer = setTimeout(App.flushNote, 800);
   };
-  $("note").onblur = App.flushNote;
-  window.addEventListener("pagehide", App.flushNote);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") App.flushNote(); });
+  $("note").onblur = () => App.flushNote();
+  window.addEventListener("pagehide", () => App.flushNote(true));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") App.flushNote(true); });
 
   $("setBtn").onclick = () => App.openSettings();
 
@@ -96,7 +96,7 @@
       else if (e.key === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); App.pauseFocus(); }
       return;
     }
-    if (App.modalOpen()) { if (e.key === "Escape") { e.preventDefault(); App.closeModal(); } return; }
+    if (App.modalOpen()) { if (e.key === "Escape") { e.preventDefault(); App.askClose(); } return; }
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select") { if (e.key === "Escape") e.target.blur(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -134,14 +134,17 @@
   window.addEventListener("load", () => App.refit());
   setInterval(() => App.refit(), 1500);
 
-  /* midnight rollover and the "now" line */
-  setInterval(() => {
+  /* midnight rollover and the "now" line. Nothing moves under an open window or a drag: what is being edited belongs
+     to the day it was opened on; the next tick after it closes catches up. */
+  function minuteTick() {
+    if (App.modalOpen() || S.drag) return;
     const nk = GD.key(new Date());
     if (nk !== S.TODAY) { const was = S.sel === S.TODAY; S.TODAY = nk; if (was) App.go(nk); else App.renderAll(); return; }
-    if (App.modalOpen() || S.drag) return;
     if (S.view === "day" && S.sel === S.TODAY) App.renderTL();
     else if (S.view === "week" && GD.weekDays(S.sel).indexOf(S.TODAY) >= 0) App.renderWeekView();
-  }, 60000);
+  }
+  App.minuteTick = minuteTick;
+  setInterval(minuteTick, 60000);
 
   /* ---------- start ---------- */
   const SEED_HABITS = [["h_ders", "Ders tekrarı", 7], ["h_spor", "Spor", 3], ["h_kitap", "Kitap okuma", 7], ["h_erken", "Erken kalkma", 5]];

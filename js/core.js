@@ -104,7 +104,8 @@
      last device to write wins: a block added on the phone offline was lost when the computer had added another one.
      dayDiff compares what was last read (raw, as stored) with the new state and returns only the change; blocks and
      skip become "remove these exact entries / add these" (Firestore arrayRemove / arrayUnion, which merge on the
-     server), the note is written only when it changed. GDStore.applyPatch does the same merge in plain JS (local store,
+     server), the note is written only when it changed (a day not known here may still have one on the
+     server, so an empty note is never sent for it). GDStore.applyPatch does the same merge in plain JS (local store,
      claude.ai database, tests). A block edited on two devices at once can end up twice: dedupeBlocks keeps one. */
   function canonBlock(b) {
     var o = { id: b.id, s: b.s, e: b.e, t: b.t, c: b.c };
@@ -137,7 +138,7 @@
     var sk = arrayDiff(Array.isArray(b.skip) ? b.skip : [], (next.skip || []).filter(function (x, i, a) { return a.indexOf(x) === i; }));
     if (sk.remove.length || sk.add.length) { out.arrays.skip = sk; changed = true; }
     var note = next.note || "";
-    if (note !== (typeof b.note === "string" ? b.note : "") || !base) { out.note = note; changed = true; }
+    if (note !== (typeof b.note === "string" ? b.note : "")) { out.note = note; changed = true; }
     return changed ? out : null;
   }
   /* one block per id: the last copy wins (an edit is appended after the old copy is removed) */
@@ -204,11 +205,13 @@
   /* Duration estimates a task can carry (minutes) */
   var EST_MINUTES = [15, 30, 45, 60, 90, 120, 180, 240];
   /* A day's load: the estimated minutes of its open tasks against the free time left in the day range.
-     A task linked to a block (blk) is left out: its time is already in the plan as that block.
+     A task linked to one of these blocks (blk) is left out: its time is already in the plan as that block. When the
+     block is gone (deleted, or on another day) the task counts again.
      → {est, count: open tasks with an estimate, free, over: est > free} */
   function dayLoad(tasks, blocks, dayStart, dayEnd, nowMin) {
-    var est = 0, count = 0;
-    (tasks || []).forEach(function (t) { if (!t.done && +t.est > 0 && !(t.blk && t.blk !== "-")) { est += +t.est; count++; } });
+    var est = 0, count = 0, ids = {};
+    (blocks || []).forEach(function (b) { if (b.id) ids[b.id] = true; });
+    (tasks || []).forEach(function (t) { if (!t.done && +t.est > 0 && !(t.blk && ids[t.blk])) { est += +t.est; count++; } });
     var free = freeSlots(blocks || [], freeFrom(dayStart, nowMin), dayEnd * 60, 1).reduce(function (n, x) { return n + x.e - x.s; }, 0);
     return { est: est, count: count, free: free, over: est > free };
   }

@@ -178,6 +178,72 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   eq("undo removes the block and the link", [(await tomBlocks()).length, w.eval('S.tasks.find(t => t.id === "' + estId + '").blk || null')], [before, null]);
   w.eval('S.store.del("tasks", "' + estId + '")'); await wait(80);
 
+  /* offline: a Firestore write settles only when the server has it, so the promise stays pending. Steps that follow
+     each other must still all happen (each of these lost or doubled something before). */
+  const T0 = w.eval("S.TODAY"), D = (n) => w.eval("GD.addDays(S.TODAY, " + n + ")");
+  const dayOf = (k) => w.eval('S.store.getDoc("days", "' + k + '")').then((x) => x || {});
+  const has = async (k, re) => ((await dayOf(k)).blocks || []).filter((b) => re.test(b.t)).length;
+  w.eval(`window.__mode = S.store.mode; window.__orig = {}; S.store.mode = "firebase";
+    ["set", "update", "del", "patchDoc"].forEach((m) => { window.__orig[m] = S.store[m]; S.store[m] = function () { window.__orig[m].apply(S.store, arguments); return new Promise(() => {}); }; });`);
+  [1, 2, 3].forEach((n) => w.eval('S.store.set("tasks", "of' + n + '", { title: "Çevrimdışı ' + n + '", cat: "ders", kind: "normal", date: GD.addDays(S.TODAY, -' + n + '), done: false, createdAt: ' + n + ' })')); await wait(80);
+  $("moveOverdue").click(); await wait(120);
+  eq("offline: 'Hepsini bugüne taşı' moves all of them", w.eval('S.tasks.filter(t => /^of/.test(t.id)).map(t => t.date === S.TODAY)'), [true, true, true]);
+  d.querySelector("#toast button").click(); await wait(120);
+  eq("offline: and undo brings all of them back", w.eval('S.tasks.filter(t => /^of/.test(t.id) && t.date < S.TODAY).length'), 3);
+  $("qa").value = "yarın 09:00-10:00 Sunum provası !teslim";
+  const enter = () => $("qa").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  enter(); await wait(150); const qaLeft = $("qa").value; enter(); await wait(150);
+  eq("offline: quick add clears the box, a second Enter adds nothing, the block is there too", [qaLeft, w.eval('S.tasks.filter(t => /Sunum/.test(t.title)).length'), await has(D(1), /Sunum/)], ["", 1, 1]);
+  w.eval('App.placeTask(S.tasks.find(t => /Sunum/.test(t.title)))'); await wait(200);
+  const sunumBlk = w.eval('S.tasks.find(t => /Sunum/.test(t.title)).blk');
+  eq("offline: 'Boş aralığa yerleştir' links the task to its new block", ((await dayOf(D(1))).blocks || []).some((b) => b.id === sunumBlk), true);
+  w.eval('App.placeTask(S.tasks.find(t => /Sunum/.test(t.title)))'); await wait(200);
+  eq("placing it again makes no second block and says where it is", [await has(D(1), /Sunum/), $("banner").textContent.includes("zaten çizelgede")], [2, true]);   /* 2 = quick add's own + the placed one */
+  /* drag a block to another day in the week view (jsdom has no layout: the columns get made-up positions) */
+  w.eval('S.store.patchDoc("days", S.TODAY, { date: S.TODAY, arrays: { blocks: { remove: [], add: [{ id: "dr1", s: 900, e: 960, t: "Taşınan", c: "ders" }] } } })'); await wait(60);
+  view("week"); await wait(150);
+  const wkCols = [...d.querySelectorAll("#wkGrid .wk-col")], wkFrom = w.eval("S.weekDaysCache.indexOf(S.TODAY)"), wkTo = wkFrom === 6 ? 5 : wkFrom + 1, toDay = w.eval("S.weekDaysCache[" + wkTo + "]");
+  wkCols.forEach((c, i) => { c.getBoundingClientRect = () => ({ left: i * 100, right: i * 100 + 99, top: 0, bottom: 900, width: 99, height: 900 }); });
+  const drEl = d.querySelector('.wblk[data-blk="dr1"]');
+  const pev = (type, x, o) => o.dispatchEvent(new w.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: 100 }));
+  pev("pointerdown", wkFrom * 100 + 20, drEl); pev("pointermove", wkTo * 100 + 20, w); pev("pointerup", wkTo * 100 + 20, w); await wait(200);
+  eq("offline: a block dragged to another day leaves the old day and arrives on the new one", [await has(T0, /Taşınan/), await has(toDay, /Taşınan/)], [0, 1]);
+  d.querySelector("#toast button").click(); await wait(200);
+  eq("offline: and undo takes it back", [await has(T0, /Taşınan/), await has(toDay, /Taşınan/)], [1, 0]);
+  w.eval('Object.keys(window.__orig).forEach((m) => { S.store[m] = window.__orig[m]; }); S.store.mode = window.__mode; $("banner").hidden = true');
+  view("day"); w.eval("App.go(S.TODAY)"); await wait(120);
+
+  /* undo works after moving to another day */
+  w.eval('App.openBlockModal({ id: "dr1", rec: false })'); await wait(50); $("mDel").click(); $("mDel").click(); await wait(100);
+  const gone1 = await has(T0, /Taşınan/);
+  w.eval("App.go(GD.addDays(S.TODAY, 1))"); await wait(100); d.querySelector("#toast button").click(); await wait(150);
+  eq("undo of a deleted block works from another day", [gone1, await has(T0, /Taşınan/)], [0, 1]);
+  w.eval("App.go(S.TODAY)"); await wait(100);
+
+  /* midnight with a window open: nothing moves until it closes, so the edit lands on its own day */
+  w.eval('S.TODAY = GD.addDays(S.TODAY, -1); App.go(S.TODAY)'); await wait(100);   /* as if the clock had just passed midnight */
+  w.eval("App.openBlockModal({ s: 1380, e: 1410 })"); await wait(50); $("mT").value = "Gece bloğu";
+  w.eval("App.minuteTick()"); const stayed = w.eval("S.sel") === D(0);
+  $("mForm").dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true })); await wait(120);
+  w.eval("App.minuteTick()"); await wait(100);
+  eq("midnight: the open window keeps its day, the day changes after it closes", [stayed, await has(D(-1), /Gece/), await has(T0, /Gece/), w.eval("S.TODAY") === T0, w.eval("S.sel") === T0], [true, 1, 0, true, true]);
+
+  /* a note written before the day has arrived is kept, under the one already stored */
+  await w.eval('S.store.patchDoc("days", S.TODAY, { date: S.TODAY, note: "eski not", arrays: {} })'); await wait(60);
+  w.eval("window.__wd = S.store.watchDoc; S.store.watchDoc = function (c, id, cb, er) { let un = null, off = false; setTimeout(() => { if (!off) un = window.__wd.call(S.store, c, id, cb, er); }, 1000); return () => { off = true; if (un) un(); }; }; App.go(S.TODAY)");
+  const typeNote = (v) => { $("note").value = v; $("note").dispatchEvent(new w.Event("input", { bubbles: true })); };
+  typeNote("erken not"); await wait(2100);
+  eq("a note typed while the day loads is saved under the old one", [(await dayOf(T0)).note, $("note").value], ["eski not\nerken not", "eski not\nerken not"]);
+  w.eval("App.go(S.TODAY)"); typeNote("giderken"); w.eval("App.go(GD.addDays(S.TODAY, 1))"); await wait(150);
+  eq("leaving before it has loaded keeps it too", (await dayOf(T0)).note, "eski not\nerken not\ngiderken");
+  w.eval("S.store.watchDoc = window.__wd; App.go(S.TODAY)"); await wait(100);
+
+  /* put everything back */
+  w.eval('S.tasks.filter(t => /^Çevrimdışı|^Sunum/.test(t.title)).forEach(t => S.store.del("tasks", t.id))');
+  await w.eval('App.mutateDay(S.TODAY, (x) => { x.blocks = x.blocks.filter((b) => b.t !== "Taşınan"); x.note = ""; })');
+  await w.eval('App.mutateDay(GD.addDays(S.TODAY, 1), (x) => { x.blocks = x.blocks.filter((b) => !/^Sunum/.test(b.t)); })');
+  await w.eval('App.mutateDay(GD.addDays(S.TODAY, -1), (x) => { x.blocks = x.blocks.filter((b) => b.t !== "Gece bloğu"); })'); await wait(80);
+
   /* black theme */
   $("setBtn").click(); await wait(60);
   d.querySelector('[data-theme-opt="black"]').click();
@@ -352,6 +418,11 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   d.querySelector("#grBody .gr-chev").click();
   eq("a chevron toggles a single term", d.querySelectorAll("#grBody .gr-term:not(.collapsed)").length, 1);
   key("Escape"); await wait(60);
+  eq("unsaved grades: the first try to close only warns", [$("modalBg").hidden, $("toast").textContent.includes("Kaydetmediğin")], [false, true]);
+  key("Escape"); await wait(60);
+  eq("the second one closes", $("modalBg").hidden, true);
+  $("gradesBtn").click(); await wait(80); key("Escape"); await wait(60);
+  eq("with nothing changed it closes at once", $("modalBg").hidden, true);
   w.eval('S.gradeTerms.forEach(t => S.store.del("grades", t.id)); S.store.del("grades", "base")'); await wait(100);
 
   /* what's new */

@@ -159,9 +159,9 @@
     if (!App.guard()) return;
     const od = GD.overdue(S.tasks, S.TODAY), to = tomorrow ? GD.addDays(S.TODAY, 1) : S.TODAY;
     const olds = od.map((t) => [t.id, t.date]);
-    od.reduce((p, t) => p.then(() => S.store.update("tasks", t.id, { date: to })), Promise.resolve()).catch(App.onErr);
+    od.reduce((p, t) => p.then(() => App.sent(S.store.update("tasks", t.id, { date: to }))), Promise.resolve()).catch(App.onErr);
     App.toast(od.length + " görev " + (tomorrow ? "yarına" : "bugüne") + " taşındı", () => {
-      olds.reduce((p, x) => p.then(() => S.store.update("tasks", x[0], { date: x[1] })), Promise.resolve()).catch(App.onErr);
+      olds.reduce((p, x) => p.then(() => App.sent(S.store.update("tasks", x[0], { date: x[1] }))), Promise.resolve()).catch(App.onErr);
     });
   }
   /* Put a task in the earliest free gap of its day that fits its estimate (1 hour without one) as a block, and link
@@ -171,6 +171,8 @@
     const len = +t.est || 60, day = t.date && t.date >= S.TODAY ? t.date : S.TODAY;
     const n = new Date(), blocks = await App.blocksOn(day);
     const slot = GD.firstFreeSlot(blocks, GD.DAY_START, GD.DAY_END, day === S.TODAY ? n.getHours() * 60 + n.getMinutes() : null, len);
+    const placed = t.blk && blocks.find((b) => b.id === t.blk && !b.rec);   /* a second tap must not make a second block */
+    if (placed) { App.banner("Bu görev zaten çizelgede: " + (day === S.TODAY ? "bugün " : App.fmtShort(day) + " ") + GD.fmtMin(placed.s) + "–" + GD.fmtMin(placed.e) + "."); return; }
     const when = day === S.TODAY ? "Bugün" : App.fmtShort(day);
     if (!slot) { App.banner(when + " " + GD.durText(len) + " boş aralık kalmadı."); return; }
     const bid = uid(), old = { date: t.date || null, blk: t.blk || null };

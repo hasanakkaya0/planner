@@ -48,6 +48,10 @@
     else banner("Kaydedilemedi, tekrar dene.");
   }
   const w = (p) => Promise.resolve(p).catch(onErr);
+  /* For steps that follow each other: resolves as soon as the write is safe on this device. A Firestore write settles
+     only when the server has it, so offline a chain that awaits it stops after its first step; there the write is
+     already queued locally and the next step can go on (errors still reach the banner). The other stores are awaited. */
+  const sent = (p) => (S.store.mode === "firebase" ? (w(p), Promise.resolve()) : Promise.resolve(p));
   function guard() {
     if (!S.store) { banner("Kayıt bağlantısı henüz hazır değil, bir saniye."); return false; }
     if (!S.writable) { banner("Görüntüleme modundasın; değişiklik kaydedilmez."); return false; }
@@ -72,6 +76,7 @@
   /* ---------- pencere ---------- */
     function openModal(title, body, footer, onSubmit, wide) {
     const m = $("modal");
+    S.modalDirty = null;
     m.className = "modal" + (wide ? " wide" : "");
     m.innerHTML = '<form id="mForm" novalidate><header><h2>' + esc(title) + '</h2><button type="button" class="x" data-close aria-label="Kapat">×</button></header>' +
       '<div class="body">' + body + '<div class="err" id="mErr"></div></div><footer>' + footer + "</footer></form>";
@@ -82,15 +87,27 @@
   }
   function closeModal() {
     const m = $("modal");
+    S.modalDirty = null;
     $("modalBg").hidden = true; m.innerHTML = "";
     m.oninput = m.onchange = m.onclick = null;   /* a window sets these for its own content (never addEventListener: the element lives on) */
     if (S.modalOnClose) { const f = S.modalOnClose; S.modalOnClose = null; f(); }
   }
+  /* closing by hand (×, Esc, a click outside): with unsaved changes the first try only warns */
+  let warnedAt = 0;
+  function askClose() {
+    if (S.modalDirty && S.modalDirty() && Date.now() - warnedAt > 5000) {
+      warnedAt = Date.now();
+      toast("Kaydetmediğin not var. Yine de kapatmak için tekrar dene.", null, 5000);
+      return;
+    }
+    warnedAt = 0;
+    closeModal();
+  }
   const modalOpen = () => !$("modalBg").hidden;
   function mErr(msg) { const e = $("mErr"); if (e) e.textContent = msg || ""; }
-  $("modalBg").addEventListener("mousedown", (e) => { if (e.target === $("modalBg")) closeModal(); });
+  $("modalBg").addEventListener("mousedown", (e) => { if (e.target === $("modalBg")) askClose(); });
   $("modal").addEventListener("click", (e) => {
-    if (e.target.closest("[data-close]")) { closeModal(); return; }
+    if (e.target.closest("[data-close]")) { askClose(); return; }
     const chip = e.target.closest(".chip");
     if (chip) { chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") === "true" ? "false" : "true"); return; }
   });
@@ -151,11 +168,13 @@
     banner,
     onErr,
     w,
+    sent,
     guard,
     guardDay,
     toast,
     openModal,
     closeModal,
+    askClose,
     modalOpen,
     mErr,
     armed,

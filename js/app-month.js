@@ -20,7 +20,9 @@
         .concat(s.blocks.map((b) => '<span class="mo-ev c-' + App.catOf(b.c).color + '"><i></i><b>' + GD.fmtMin(b.s) + '</b><span class="tx">' + esc(b.t) + "</span></span>"));
       const shown = items.length > moCap ? moCap - 1 : items.length;
       inner += items.slice(0, shown).join("");
-      if (items.length > shown) inner += '<span class="mo-more">+' + (items.length - shown) + " daha</span>";
+      /* room for one line only: the most important item (exams come first) and "+N" share it */
+      if (!shown && items.length) inner += '<span class="mo-one">' + items[0] + '<span class="mo-more">+' + (items.length - 1) + "</span></span>";
+      else if (items.length > shown) inner += '<span class="mo-more">+' + (items.length - shown) + " daha</span>";
       const normal = s.open - keyOpen;
       let dots = s.key.slice(0, 3).map((t) => '<i class="c-' + App.keyColor(t) + '"></i>').join("");
       if (normal > 0) dots += "<i></i>";

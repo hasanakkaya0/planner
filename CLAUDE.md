@@ -86,6 +86,10 @@ Rules that hold everywhere:
   `arrayRemove` / `arrayUnion`, merged on the server), so two devices editing the same day offline keep both changes.
   Anything that reads a day from the store must record it in `S.dayRaw`. Readers use `GD.dedupeBlocks` (a block edited
   on two devices at once can be stored twice; the next save removes the extra copy).
+- **A write that another step follows goes through `App.sent(...)`.** A Firestore write settles only when the server has
+  it: offline, `await S.store.set(...)` never continues and the rest is lost. `App.mutateDay` / `saveDay` already do this.
+- **Unsaved changes:** a window can set `S.modalDirty = () => bool` after `openModal`; closing by hand (`App.askClose`)
+  then warns once.
 - **Tasks:** read `App.allTasks()` for anything shown to the user (real tasks + occurrences of recurring tasks);
   `S.tasks` is only the stored ones. Occurrences are virtual: `id` = `r:<series>:<date>`, `virtual: true`; their
   completion lives in the series' `doneOn` map (`js/app-repeat.js`).

@@ -10,6 +10,14 @@
   /* newest first */
   const NEWS = [
     {
+      id: "2026-12-23", date: "23 Aralık 2026", title: "İnternet yokken de sağlam",
+      items: [
+        { t: "İnternet yokken de sağlam", d: "Bağlantı yokken bir bloğu başka güne taşımak, gecikenleri topluca taşımak ve hızlı ekleme artık yarım kalmıyor.", w: "Her yerde" },
+        { t: "Ay görünümünde sınavlar", d: "Küçük ekranda da günün en önemli işi (önce sınav ve teslimler) hücrede yazıyor, yanında kaç şey daha olduğu.", w: "Ay görünümü" },
+        { t: "Notlar için uyarı", d: "Kaydetmediğin not varken pencereyi yanlışlıkla kapatırsan önce uyarır.", w: "Notlar ve ortalama" }
+      ]
+    },
+    {
       id: "2026-12-22b", date: "22 Aralık 2026", title: "Telefonda alt menü",
       items: [
         { t: "Telefonda alt menü", d: "Program, Görevler ve Rutinler sekmeleri artık ekranın altında, başparmağının yetiştiği yerde. Yazı yazarken klavyeye yer açmak için gizlenir.", w: "Telefonda, gün görünümü" }

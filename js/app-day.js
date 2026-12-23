@@ -211,12 +211,12 @@
     const base = S.dayRaw[k];
     if (base === undefined || !S.store.patchDoc) {
       const blocks = (doc.blocks || []).map(GD.canonBlock);
-      return App.w(S.store.set("days", k, { date: k, blocks: blocks, note: doc.note || "", skip: doc.skip || [] }));
+      return App.w(App.sent(S.store.set("days", k, { date: k, blocks: blocks, note: doc.note || "", skip: doc.skip || [] })));
     }
     const patch = GD.dayDiff(k, base, doc);
     if (!patch) return Promise.resolve();
     S.dayRaw[k] = GDStore.applyPatch(base, patch);   /* what it is about to be, until the store reports back */
-    return App.w(S.store.patchDoc("days", k, patch));
+    return App.w(App.sent(S.store.patchDoc("days", k, patch)));
   }
   function subDay() {
     if (S.unsubDay) { S.unsubDay(); S.unsubDay = null; }
@@ -232,17 +232,32 @@
         note: d && typeof d.note === "string" ? d.note : "",
         skip: d && Array.isArray(d.skip) ? d.skip : []
       };
-      if (S.pendingNote && S.pendingNote.k === k) S.dayDoc.note = S.pendingNote.text;
       S.dayLoaded = true;
+      if (S.pendingNote && S.pendingNote.k === k) {
+        if (S.pendingNote.blind) {   /* written before the day arrived: put it under the note that was already there */
+          S.pendingNote = { k: k, text: joinNote(S.dayDoc.note, S.pendingNote.text) };
+          $("note").value = S.pendingNote.text;
+          clearTimeout(S.noteTimer); S.noteTimer = setTimeout(flushNote, 800);
+        }
+        S.dayDoc.note = S.pendingNote.text;
+      }
       renderHead(); renderTL(); App.renderNote();
       if (S.pendingOpen && S.pendingOpen.k === k) { const po = S.pendingOpen; S.pendingOpen = null; openBlockModal(po.opt); }
     }, App.onErr);
   }
-  function flushNote() {
+  const joinNote = (stored, typed) => (!typed.trim() ? stored : !stored || !stored.trim() ? typed : stored + "\n" + typed);
+  /* leaving: the day (or the app) is about to be left, so a note whose day has not arrived yet cannot wait for it */
+  function flushNote(leaving) {
     clearTimeout(S.noteTimer);
     if (!S.pendingNote || !S.store || !S.writable) return;
-    const p = S.pendingNote; S.pendingNote = null;
-    if (p.k !== S.sel || !S.dayLoaded) return; // shouldn't happen: flushed before the day changes
+    const p = S.pendingNote;
+    if (p.blind) {
+      if (leaving !== true) return;   /* watchDoc picks it up when the day arrives */
+      S.pendingNote = null;
+      mutateDay(p.k, (doc) => { doc.note = joinNote(doc.note, p.text); }).catch(App.onErr);
+      return;
+    }
+    S.pendingNote = null;
     S.dayDoc.note = p.text;
     saveDay(p.k, S.dayDoc).then(() => {
       const n = new Date();
@@ -252,7 +267,7 @@
 
   function go(k) {
     if (!GD.isKey(k)) return;
-    flushNote();
+    flushNote(true);
     S.sel = k;
     S.dayDoc = { blocks: [], note: "", skip: [] };
     $("tDate").value = k;
@@ -353,11 +368,10 @@
     });
     if (b) App.armed($("mDel"), () => {
       if (!App.guardDay()) return;
-      const before = S.dayDoc.blocks;
       S.dayDoc.blocks = S.dayDoc.blocks.filter((x) => x.id !== b.id);
       saveDay(S.sel, S.dayDoc); App.closeModal(); renderHead(); renderTL();
       const k = S.sel;
-      App.toast("Blok silindi", () => { if (S.sel === k) { S.dayDoc.blocks = before; saveDay(k, S.dayDoc); renderHead(); renderTL(); } });
+      App.toast("Blok silindi", () => mutateDay(k, (doc) => { if (!doc.blocks.some((x) => x.id === b.id)) doc.blocks.push(b); }).catch(App.onErr));
     });
     if (r) {
       $("mSkip").onclick = () => {
@@ -365,7 +379,7 @@
         S.dayDoc.skip = (S.dayDoc.skip || []).concat([r.id]);
         saveDay(S.sel, S.dayDoc); App.closeModal(); renderHead(); renderTL();
         const k = S.sel;
-        App.toast("Bu gün için kaldırıldı", () => { if (S.sel === k) { S.dayDoc.skip = S.dayDoc.skip.filter((x) => x !== r.id); saveDay(k, S.dayDoc); renderHead(); renderTL(); } });
+        App.toast("Bu gün için kaldırıldı", () => mutateDay(k, (doc) => { doc.skip = doc.skip.filter((x) => x !== r.id); }).catch(App.onErr));
       };
       App.armed($("mEnd"), () => {
         if (!App.guard()) return;
@@ -391,20 +405,27 @@
   }
   function fmtShort(k) { const d = GD.parseKey(k); return d.getDate() + " " + GD.AY[d.getMonth()]; }
 
+  /* The stored document of a day that is not the open one. The week / month list is used only while it is live
+     (S.rangeKey); after going back to the day view it goes stale. Offline, a day this device has never seen cannot be
+     read: it is taken as "exists, content unknown", so that only additions are sent and merged on the server. */
+  async function readDay(k) {
+    let base;
+    if (S.rangeKey && S.rangeDays[k]) base = S.rangeDays[k];
+    else {
+      try { base = await S.store.getDoc("days", k); }
+      catch (e) { if (S.store.mode !== "firebase" || !e || e.code !== "unavailable") throw e; base = { date: k }; }
+    }
+    S.dayRaw[k] = base || null;
+    return base || null;
+  }
   /* all blocks of a day (one-off + weekly), reading them if needed */
   async function blocksOn(k) {
     if (k === S.sel && S.dayLoaded) return App.currentBlocks();
-    const base = S.rangeDays[k] || (S.store ? await S.store.getDoc("days", k) : null);
-    if (!S.rangeDays[k] && S.store) S.dayRaw[k] = base;
-    return GD.blocksForDay(base, S.recurring, k);
+    return GD.blocksForDay(S.store ? await readDay(k) : null, S.recurring, k);
   }
   /* ---------- change a day's blocks (reads it first if not loaded) ---------- */
   async function mutateDay(k, fn) {
-    let base;
-    if (k === S.sel && S.dayLoaded) base = S.dayDoc;
-    else if (S.rangeDays[k]) base = S.rangeDays[k];
-    else base = await S.store.getDoc("days", k);
-    if (!(k === S.sel && S.dayLoaded)) S.dayRaw[k] = base || null;
+    const base = k === S.sel && S.dayLoaded ? S.dayDoc : await readDay(k);
     const doc = {
       blocks: GD.dedupeBlocks((base && base.blocks) || []).map((b) => ({ id: b.id, s: b.s, e: b.e, t: b.t, c: b.c, loc: b.loc || "" })),
       note: base && typeof base.note === "string" ? base.note : "",
@@ -412,7 +433,7 @@
     };
     fn(doc);
     if (k === S.sel) {
-      if (S.pendingNote && S.pendingNote.k === k) doc.note = S.pendingNote.text;
+      if (S.pendingNote && S.pendingNote.k === k && !S.pendingNote.blind) doc.note = S.pendingNote.text;
       S.dayDoc = doc; renderHead(); renderTL();
     }
     return saveDay(k, doc);

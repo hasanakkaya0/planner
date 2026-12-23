@@ -95,11 +95,12 @@
       App.toast("“" + b.t.slice(0, 30) + "” " + label, () => App.mutateDay(d.k, setTime(d.s0, d.e0)));
     } else {
       const moved = { id: b.id, t: b.t, c: b.c, loc: b.loc || "", s: d.ns, e: d.ne }, orig = Object.assign({}, b);
-      App.mutateDay(d.k, (doc) => { doc.blocks = doc.blocks.filter((x) => x.id !== d.id); })
-        .then(() => App.mutateDay(d.nk, (doc) => { doc.blocks.push(moved); }));
-      App.toast("“" + b.t.slice(0, 30) + "” → " + App.fmtDayShort(d.nk) + " " + label, () =>
-        App.mutateDay(d.nk, (doc) => { doc.blocks = doc.blocks.filter((x) => x.id !== d.id); })
-          .then(() => App.mutateDay(d.k, (doc) => { doc.blocks.push(orig); })));
+      /* add to the new day first, remove from the old one after: a failure in between leaves a copy, never a loss */
+      const swap = (to, block, from) => App.mutateDay(to, (doc) => { doc.blocks = doc.blocks.filter((x) => x.id !== d.id).concat([block]); })
+        .then(() => App.mutateDay(from, (doc) => { doc.blocks = doc.blocks.filter((x) => x.id !== d.id); }))
+        .catch((e) => { App.onErr(e); App.renderAll(); });
+      swap(d.nk, moved, d.k);
+      App.toast("“" + b.t.slice(0, 30) + "” → " + App.fmtDayShort(d.nk) + " " + label, () => swap(d.k, orig, d.nk));
     }
   }
   $("tl").addEventListener("pointerdown", (e) => onDown(e, "day"));
