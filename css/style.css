@@ -1371,3 +1371,25 @@ body.fit .foot{padding-block:4px 6px}
   body[data-view="day"] .toast{bottom:calc(14px + var(--over,0px) + var(--bnav) + env(safe-area-inset-bottom,0px))}
   body[data-view="day"] .focus{bottom:calc(12px + var(--bnav) + env(safe-area-inset-bottom,0px))}
 }
+
+/* phone: a short header (three rows: views and buttons / quick add / date and arrows), so the day itself starts higher.
+   What is dropped is on the screen elsewhere: the week strip marks the day, the "Sıradaki" strip carries the counts,
+   the theme is in Settings, a running timer has its card. */
+@media (max-width:560px){
+  .topbar .wrap{padding-block:10px}
+  .tb-row{gap:6px;align-items:center}
+  .tb-row .tb-spacer,.brand span,#themeBtn,.datehead .sub,.greet,.focus-btn.on span{display:none}
+  .focus-btn.on{min-width:0}
+  .seg{margin-right:auto}
+  .seg button{padding:0 9px}
+  .qa-wrap{margin:2px 0 0}
+  .datehead{flex:1 1 0;align-items:center;gap:4px 10px}
+  .datehead h1{font-size:clamp(18px,5.9vw,24px);white-space:nowrap}
+  body[data-view="week"] .datehead h1{font-size:18px;white-space:normal;text-wrap:balance}   /* "28 Aralık 2026 – 3 Ocak 2027" takes two lines */
+  .ring{width:36px;height:36px}
+}
+/* narrow phones and the largest reading size: the logo makes room for the buttons */
+@media (max-width:369px){ .brand{display:none} }
+@media (max-width:400px){ :root[data-fs="xl"] .brand{display:none} :root[data-fs="xl"] .seg button{padding:0 6px} }
+/* one column (phone, small tablet): the tasks come before "Yaklaşanlar" */
+@media (max-width:880px){ #upcPanel{order:1} }
