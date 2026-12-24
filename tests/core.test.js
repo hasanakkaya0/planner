@@ -351,7 +351,11 @@ eq("week label across years", GD.weekLabel("2026-12-30"), "28 Aralık 2026 – 3
   eq("weekly", pick(P("her pzt çar 10:40-12:30 STAT 311 #ders"), ["type", "dow", "s", "e", "title"]), ["recurring", [1, 3], 640, 750, "STAT 311"]);
   eq("weekly with 've'", P("her salı ve perşembe 13:40-15:30 MATH 219").dow, [2, 4]);
   eq("weekdays", P("hafta içi 08:00 koşu").dow, [1, 2, 3, 4, 5]);
-  eq("weekly without time is an error", P("her pzt yoga").error, "Haftalık blok için saat yaz (ör. 10:40-12:30).");
+  eq("days without a time: a recurring task", pick(P("her salı spor #kişisel"), ["ok", "type", "dow", "title", "cat", "s", "date"]), [true, "rtask", [2], "spor", "kisisel", null, null]);
+  eq("... several days, every day, weekdays", [P("her pzt ve çar yoga").dow, P("her gün kitap oku").dow.length, P("hafta içi erken kalk").dow], [[1, 3], 7, [1, 2, 3, 4, 5]]);
+  eq("... a place and a duration stay in the title", pick(P("her salı spor @salon 45dk"), ["title", "loc"]), ["spor @salon (45 dk)", ""]);
+  eq("... with a time it is still a weekly block", pick(P("her salı 14:00 spor"), ["type", "s", "e", "title"]), ["recurring", 840, 900, "spor"]);
+  eq("... only the days: a title is asked for", P("her salı").error, "Başlık yaz.");
   eq("in N days", pick(P("kitap iade 3 gün sonra"), ["date", "title"]), ["2026-10-19", "kitap iade"]);
   eq("in 2 weeks", P("vize 2 hafta sonra !sınav").date, "2026-10-30");
   eq("day after tomorrow", P("öbür gün market").date, "2026-10-18");

@@ -210,7 +210,7 @@ Do not enter credentials or create accounts. Ask Hasan to try it and tell you wh
 - The week view's tick boxes are spans inside buttons (works, not valid nesting).
 - `app-settings.js` holds too much (theme, palettes, size, backup, the settings window). Splitting it is fair game,
   with Hasan's go-ahead.
-- Drag and drop has no automated test at all.
+- Drag and drop: only moving a weekly block is tested (`ui.test.js`, with made-up column positions); the rest is not.
 - The "fit to window" layout (`GD.fitsScreen`: widths from 1100, heights 700 to 2400 CSS px) divides the height over the
   hours of the day (`GD.fitHourHeight`, 36 to 130 px per hour). The room for the timeline changes without a window resize
   (the "Sıradaki" strip and the greeting appear when data arrives, browser zoom), so `App.refit()` (app-day.js) redraws it
@@ -230,6 +230,6 @@ Planning: paste the university schedule or exam list and get blocks / tasks, dur
 and "place it in a free gap", study-plan suggestion before an exam, day templates, hide / reorder panels.
 Focus and habits: estimate vs. actual time, a distraction-free focus screen, streak badges, a weekly review screen,
 an evening summary.
-Small: richer quick-add ("her pazartesi spor"), voice input, a 30-day bin for deleted things, print / PDF,
+Small: voice input, a 30-day bin for deleted things, print / PDF,
 an English interface, an error log he can copy, notes and sub-tasks on recurring tasks, sliding the statistics
 period, a monthly "take a backup" nudge, a CSV export.

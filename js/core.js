@@ -602,6 +602,7 @@
      "cuma STAT quiz !sınav"                  → task (highlighted kind)
      "haftaya pzt 10:00 sunum !teslim"        → task + a block at that time
      "her pzt çar 10:40-12:30 STAT 311 #ders" → weekly block
+     "her salı spor"                          → recurring task (days without a time)
      "kitap iade 3 gün sonra"                 → task
      "30 dk kitap oku"                        → task with a 30-minute estimate (a duration without a time) */
   var AY_N = ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"];
@@ -730,12 +731,15 @@
     if (res.s != null && res.e == null) res.e = Math.min(res.s + (res.dur || 60), 24 * 60);
     if (!res.title) return { ok: false, error: "Başlık yaz.", parsed: res };
     if (res.dow.length) {
-      if (res.s == null) return { ok: false, error: "Haftalık blok için saat yaz (ör. 10:40-12:30).", parsed: res };
-      res.type = "recurring";
+      res.type = res.s != null ? "recurring" : "rtask";
+      if (res.type === "rtask") {   /* a recurring task has no place or estimate of its own: keep them in its title */
+        if (res.loc) { res.title += " @" + res.loc; res.loc = ""; }
+        if (res.dur) res.title += " (" + durText(res.dur) + ")";
+      }
     } else if (res.s != null && res.kind && res.kind !== "normal") res.type = "both";
     else if (res.s != null) res.type = "block";
     else { res.type = "task"; res.est = res.dur || null; }
-    if (!res.date && res.type !== "recurring") res.date = base || today;
+    if (!res.date && res.type !== "recurring" && res.type !== "rtask") res.date = base || today;
     res.ok = true;
     return res;
   }

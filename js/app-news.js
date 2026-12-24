@@ -10,6 +10,12 @@
   /* newest first */
   const NEWS = [
     {
+      id: "2026-12-24b", date: "24 Aralık 2026", title: "“her salı spor” yazman yeter",
+      items: [
+        { t: "“her salı spor” yazman yeter", d: "Hızlı eklemeye saat vermeden “her salı spor” ya da “her gün kitap oku” yazarsan tekrarlayan görev olur. Saat yazarsan eskisi gibi haftalık blok olur.", w: "Hızlı ekle" }
+      ]
+    },
+    {
       id: "2026-12-24", date: "24 Aralık 2026", title: "Dersi sadece bu hafta kaydır",
       items: [
         { t: "Dersi sadece bu hafta kaydır", d: "Haftalık bir dersi sürükleyince “Sadece bu hafta” mı “Tüm haftalar” mı diye sorar. Hafta görünümünde başka güne de taşıyabilirsin. Telefonda derse dokunup “Sadece bu hafta”yı işaretle.", w: "Gün ve hafta görünümü" }

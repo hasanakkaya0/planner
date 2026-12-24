@@ -11,7 +11,7 @@ and can be added to the iPhone home screen like a native app.
 ## Features
 
 - **Three views:** day (timeline, tasks, habits, note), week (7-column timeline) and month (calendar with each day's exams, tasks and classes).
-- **Quick add:** type one line such as `yarın 14:00-15:30 Matematik @MM-101 #ders` and the date, time, place and category are parsed for you.
+- **Quick add:** type one line such as `yarın 14:00-15:30 Matematik @MM-101 #ders` and the date, time, place and category are parsed for you. `her salı spor` (days without a time) makes a recurring task, with a time a weekly block.
 - **Weekly classes:** enter your timetable once and it repeats every week. You can move or change a single class for one week, skip a single day (a holiday) or end the series (end of term).
 - **Palettes** (Settings → Palet): four whole-app colour schemes — three taken from a colour-combination reel (below) and "Sakin", a soft one (warm greige instead of white in light, soft charcoal with muted pastels and no neon in dark, with softened category colours) — Mandalina (charcoal #21232E, royal blue #105BFF, tangerine #FE8500), Sakız (marshmallow #F0F0F0, violet #5841FF, bubblegum #FF6AD2) and Akuamarin (midnight #171F44, aqua #74FFED, baby pink #FE81D1). Each has a light and a dark variant that follows the theme choice (Açık / Koyu / Cihaza göre, or the K key); previewed live in the settings window.
 - **What's new:** after an update a returning user sees the big changes once, each with a button that opens the feature (Settings → Yenilikler shows the list again). New users get the welcome card instead. To announce something, add an entry at the top of `NEWS` in `js/app-news.js`.

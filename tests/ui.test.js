@@ -325,6 +325,18 @@ const view = (v) => d.querySelector('[data-view="' + v + '"]').click();
   key("Escape"); await wait(40);
   w.eval('S.store.del("recurring", "cls1")'); w.eval('S.store.del("tasks", "oldB")'); await wait(60);
 
+  /* quick add: days without a time make a recurring task */
+  {
+    const n0 = w.eval("S.rtasks.length"), type = (t) => { $("qa").value = t; $("qa").dispatchEvent(new w.Event("input", { bubbles: true })); };
+    type("her gün Su iç");
+    eq("quick add previews a recurring task", [$("qaPrev").textContent.includes("Tekrarlayan görev"), $("qaPrev").textContent.includes("her gün")], [true, true]);
+    $("qa").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await wait(120);
+    const li = [...$("taskList").querySelectorAll("li.task")].find((l) => l.textContent.includes("Su iç"));
+    eq("it is stored as a series and listed today", [w.eval("S.rtasks.length") - n0, w.eval('S.rtasks.find(r => r.title === "Su iç").from') === w.eval("S.sel"), !!li, w.eval('S.recurring.some(r => r.t === "Su iç")')], [1, true, true, false]);
+    $("undoBtn").click(); await wait(100);
+    eq("undo removes the series", w.eval("S.rtasks.length"), n0);
+  }
+
   /* one occurrence of a weekly block: by dragging (with the question) and in its window */
   {
     const T = w.eval("S.TODAY"), dow = w.eval("GD.isoDow(S.TODAY)"), D2 = w.eval("S.TODAY === GD.addDays(GD.weekStart(S.TODAY), 6) ? GD.addDays(S.TODAY, -1) : GD.addDays(S.TODAY, 1)");
